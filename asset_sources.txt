@@ -1,0 +1,11 @@
+# One asset pack per line:   name|direct download URL|optional fallback URL|optional fallback URL ...
+# Lines starting with # are ignored. Each pack lands in Assets/Resources/Downloaded/<n>/ during CI
+# (never committed: it is in .gitignore). The first URL that works wins; a pack that fails to download
+# is skipped with a warning and the game keeps its built-in procedural version of that part.
+#
+# FORGELINE v0.1 builds every machine, belt and rock from code, so it needs NO packs yet and this list is empty
+# on purpose (the build handles an empty list fine). When we are ready to swap in real 3D models, uncomment a
+# line below. Kenney's Conveyor Kit is CC0 (no credits required). I have not tested this exact URL, so the
+# downloader will just print a warning and skip it if it 404s.
+#
+# conveyor-kit|https://opengameart.org/sites/default/files/kenney_conveyor-kit.zip

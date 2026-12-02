@@ -1,0 +1,167 @@
+name: 2 - Build Android APK
+
+# Manual only: Actions tab -> "2 - Build Android APK" -> Run workflow.
+# Reads the version from version.txt (e.g. 0.1.0), builds, publishes FORGELINEv<version>.apk as a GitHub
+# release tagged v<version>, then bumps version.txt (0.1.0 -> 0.1.1) and commits it. The bump only happens
+# after the release is published, so failed builds never change the version.
+# App icon: upload a square PNG named icon.png to the repo root.
+# Signing: run "3 - Generate Android signing key" once so every APK is signed with the same key.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: forgeline-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: true
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version
+        id: ver
+        run: |
+          if [ -f version.txt ]; then
+            VER=$(tr -d '[:space:]' < version.txt)
+          else
+            VER="0.1.0"
+          fi
+          VER="${VER#v}"
+          if ! echo "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::version.txt must look like 0.1.0 (found: '$VER')"
+            exit 1
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "Building version $VER"
+
+      - name: Show signing key fingerprint
+        if: hashFiles('signing/forgeline.keystore') != ''
+        continue-on-error: true
+        env:
+          STOREPASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: keytool -list -v -keystore signing/forgeline.keystore -storepass:env STOREPASS -alias forgeline | grep -E "SHA256|Valid"
+
+      - name: Compute cache keys
+        id: keys
+        run: echo "lib=Library-v2-Android-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt', 'tools/asset_sources.txt') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore downloaded assets
+        id: assets
+        uses: actions/cache/restore@v4
+        with:
+          path: Assets/Resources/Downloaded
+          key: assets-v2-${{ hashFiles('tools/asset_sources.txt', 'tools/fetch_assets.sh') }}
+
+      - name: Download optional assets (tools/asset_sources.txt)
+        if: steps.assets.outputs.cache-hit != 'true'
+        run: bash tools/fetch_assets.sh
+
+      - name: Check every asset pack downloaded
+        id: packs
+        run: |
+          want=$(grep -cvE '^\s*(#|$)' tools/asset_sources.txt || true)
+          have=$(find Assets/Resources/Downloaded -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)
+          echo "packs wanted=$want present=$have"
+          echo "want=$want" >> "$GITHUB_OUTPUT"
+          if [ "$want" -eq "$have" ]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore Unity Library
+        uses: actions/cache/restore@v4
+        with:
+          path: Library
+          key: ${{ steps.keys.outputs.lib }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ steps.keys.outputs.lib }}-
+            Library-v2-Android-
+
+      - name: Build Android APK
+        continue-on-error: true
+        uses: game-ci/unity-builder@v6.0.0
+        with:
+          cliVersion: v0.1.72
+          unityVersion: 2022.3.62f1
+          targetPlatform: Android
+          buildMethod: BuildScript.BuildAndroid
+          buildName: game
+          androidExportType: androidPackage
+          androidKeystoreName: signing/forgeline.keystore
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          androidKeyaliasName: forgeline
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          versioning: None
+          allowDirtyBuild: true
+
+      # The build step always exits with code 1 (ignored above), so these save only when an APK exists.
+      - name: Save Unity Library
+        if: hashFiles('build/**/*.apk') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: Library
+          key: ${{ steps.keys.outputs.lib }}-${{ github.run_id }}
+
+      - name: Save downloaded assets (with Unity's .meta files)
+        if: hashFiles('build/**/*.apk') != '' && steps.assets.outputs.cache-hit != 'true' && steps.packs.outputs.complete == 'true' && steps.packs.outputs.want != '0'
+        uses: actions/cache/save@v4
+        with:
+          path: Assets/Resources/Downloaded
+          key: assets-v2-${{ hashFiles('tools/asset_sources.txt', 'tools/fetch_assets.sh') }}
+
+      - name: Verify an APK was produced and name it
+        id: apk
+        run: |
+          APK=$(find build -name "*.apk" | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "::error::No APK was produced. Open the 'Build Android APK' step and search for 'error CS' or 'Build Finished'."
+            exit 1
+          fi
+          NAME="FORGELINEv${{ steps.ver.outputs.version }}.apk"
+          mkdir -p release
+          cp "$APK" "release/$NAME"
+          echo "path=release/$NAME" >> "$GITHUB_OUTPUT"
+          echo "Named APK: $NAME"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: FORGELINE v${{ steps.ver.outputs.version }}
+          files: ${{ steps.apk.outputs.path }}
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+
+      - name: Bump version for the next build
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VER"
+          NEW="$MAJOR.$MINOR.$((PATCH + 1))"
+          echo "$NEW" > version.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.txt
+          git commit -m "Bump version to $NEW [skip ci]"
+          git push
