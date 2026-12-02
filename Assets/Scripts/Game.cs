@@ -55,6 +55,8 @@ public static class Game
 
         var hostGo = new GameObject("GameHost");
         host = hostGo.AddComponent<GameHost>();
+        Sfx.Init(hostGo);
+        host.StartCoroutine(Sfx.Build());
 
         SetupLighting();
         SetupPostFx();
@@ -209,6 +211,8 @@ public static class Game
                     var list = Recipes.For(m.kind);
                     if (s.rec < list.Count) m.SetRecipe(list[s.rec], false);
                 }
+                var gen = b as CoalGenerator;
+                if (gen != null && s.rec >= 0) gen.fuel = Mathf.Min(s.rec, CoalGenerator.MaxFuel);
                 var st = b as Storage;
                 if (st != null && s.store != null)
                     for (int k = 0; k < Items.Count && k < s.store.Length; k++) { st.store[k] = s.store[k]; st.total += s.store[k]; }
@@ -219,10 +223,11 @@ public static class Game
         else
         {
             // starter kit
-            Inv.Add(Item.IronPlate, 20);
-            Inv.Add(Item.IronRod, 10);
-            Inv.Add(Item.Concrete, 6);
-            Inv.Add(Item.CopperWire, 4);
+            Inv.Add(Item.IronPlate, 40);
+            Inv.Add(Item.IronRod, 20);
+            Inv.Add(Item.Concrete, 10);
+            Inv.Add(Item.CopperWire, 20);
+            Inv.Add(Item.Coal, 10);
         }
 
         player.Teleport(spawn, yaw);
@@ -256,6 +261,8 @@ public static class Game
                 s.kind = (int)b.def.kind; s.x = b.ax; s.z = b.az; s.rot = b.rot; s.rec = -1;
                 var m = b as Machine;
                 if (m != null) s.rec = Recipes.For(m.kind).IndexOf(m.recipe);
+                var gn = b as CoalGenerator;
+                if (gn != null) s.rec = gn.fuel;
                 var st = b as Storage;
                 if (st != null) s.store = (int[])st.store.Clone();
                 d.bs.Add(s);
