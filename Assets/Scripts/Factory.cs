@@ -1,11 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Base class of everything the player can build.
 public abstract class Building : MonoBehaviour
 {
     public BuildDef def;
-    public int ax, az, rot;                       // anchor cell (back-centre of the footprint) and direction (0..3)
+    public int ax, az, rot;
     public readonly List<Vector2Int> cells = new List<Vector2Int>();
 
     public Vector2Int OutCell { get { return new Vector2Int(ax + G.DX[rot] * def.d, az + G.DZ[rot] * def.d); } }
@@ -18,16 +17,14 @@ public abstract class Building : MonoBehaviour
     public virtual string Status() { return ""; }
     public virtual void Interact() { }
 
-    // ---- power / sound hooks (overridden by the buildings that use them)
     public PowerNet net;
     public AudioSource hum;
-    public virtual bool Usable { get { return false; } }                       // can be opened with USE
+    public virtual bool Usable { get { return false; } }
     public virtual float PowerDraw() { return 0f; }
     public virtual float PowerGen() { return 0f; }
     public virtual bool HumOn { get { return false; } }
     public virtual string HumClip { get { return null; } }
     public bool IsPowerNode { get { return def.draw > 0f || def.gen > 0f; } }
-    // 1 for buildings that need no power, otherwise the share of power their network can deliver (0 if not connected)
     public float PowerFactor() { return def.draw <= 0f ? 1f : (net == null ? 0f : net.sat); }
 
     protected void Box(Vector3 center, Vector3 size)
@@ -36,7 +33,6 @@ public abstract class Building : MonoBehaviour
         bc.center = center; bc.size = size;
     }
 
-    // Footprint: width w is centred on the anchor column, depth d runs forward from the anchor row.
     public static List<Vector2Int> Footprint(BuildDef d, int ax, int az, int rot)
     {
         var l = new List<Vector2Int>();
@@ -48,7 +44,6 @@ public abstract class Building : MonoBehaviour
     }
 }
 
-// Owns the grid, runs every machine, and draws the items that ride on belts.
 public class Factory : MonoBehaviour
 {
     public static Factory I;
@@ -111,7 +106,6 @@ public class Factory : MonoBehaviour
         }
     }
 
-    // ------------------------------------------------------------------ placing / removing
     public bool CanPlace(BuildDef d, int ax, int az, int rot, out string why)
     {
         why = "";
@@ -196,7 +190,6 @@ public class Factory : MonoBehaviour
         RefreshAround(b);
     }
 
-    // belts next to a changed building may need to turn into a corner piece (or back)
     void RefreshAround(Building b)
     {
         for (int i = 0; i < b.cells.Count; i++)
@@ -209,8 +202,6 @@ public class Factory : MonoBehaviour
         if (self != null && self.gameObject != null) self.RefreshShape();
     }
 
-    // ------------------------------------------------------------------ power
-    // Poles within 18 m of each other form one network. Every machine / generator within 9 m of a pole joins that pole's network.
     static int Find(int[] parent, int i)
     {
         while (parent[i] != i) { parent[i] = parent[parent[i]]; i = parent[i]; }
@@ -290,7 +281,6 @@ public class Factory : MonoBehaviour
         }
     }
 
-    // a thin glowing cable that sags in the middle
     void Cable(Vector3 a, Vector3 b, float width)
     {
         var go = new GameObject("cable");
@@ -333,7 +323,6 @@ public class Factory : MonoBehaviour
         PowerSupply = totalS; PowerDemand = totalD;
     }
 
-    // machine hums: only running machines near the player make noise
     void UpdateAudio(float dt)
     {
         audioT -= dt;
@@ -352,7 +341,6 @@ public class Factory : MonoBehaviour
         }
     }
 
-    // ------------------------------------------------------------------ simulation
     void Update()
     {
         if (grid == null) return;
@@ -362,7 +350,6 @@ public class Factory : MonoBehaviour
         for (int i = 0; i < all.Count; i++) all[i].Tick(dt);
         UpdateAudio(dt);
 
-        // belt surface scrolls at belt speed: 4 texture tiles per cell, belt speed is 1 cell per second
         scroll = Mathf.Repeat(scroll + dt * Belt.Speed * 4f, 1f);
         if (Vis.BeltMat != null) Vis.BeltMat.SetTextureOffset("_BaseMap", new Vector2(0f, -scroll));
     }

@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-// First-person player: touch movement / look, hand mining, using machines, and the build / demolish tools.
 public class PlayerCtl : MonoBehaviour
 {
     public static PlayerCtl I;
@@ -15,7 +14,6 @@ public class PlayerCtl : MonoBehaviour
     public bool active;
     public bool jumpReq;
 
-    // read by the HUD to draw the joystick
     public bool JoyActive;
     public Vector2 JoyOrigin, JoyKnob;
 
@@ -27,7 +25,6 @@ public class PlayerCtl : MonoBehaviour
     Vector2 moveIn;
     float mineT, stepDist;
 
-    // build ghost
     GameObject ghost;
     Renderer[] ghostRends;
     Material gOk, gBad;
@@ -57,7 +54,6 @@ public class PlayerCtl : MonoBehaviour
         camRoot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
     }
 
-    // ------------------------------------------------------------------ update
     void Update()
     {
         if (!active || Factory.I == null) return;
@@ -143,14 +139,12 @@ public class PlayerCtl : MonoBehaviour
         if (transform.position.y < -20f) Teleport(G.CellCenter(G.N / 2, G.N / 2) + Vector3.up * 0.5f, yaw);
     }
 
-    // ------------------------------------------------------------------ normal mode: mine, look at things, use
     void UpdateNormal()
     {
         SetGhost(false);
         RaycastHit hit;
         Ray ray = new Ray(cam.transform.position, cam.transform.forward);
 
-        // info text for whatever is under the crosshair
         string info = "";
         if (Physics.Raycast(ray, out hit, 9f, MaskBuildings | MaskNodes))
         {
@@ -167,7 +161,6 @@ public class PlayerCtl : MonoBehaviour
         }
         Hud.SetInfo(info);
 
-        // hold to hand-mine
         if (Hud.MineHeld && Physics.Raycast(ray, out hit, 6f, MaskNodes))
         {
             var n = hit.collider.GetComponentInParent<ResourceNode>();
@@ -205,7 +198,6 @@ public class PlayerCtl : MonoBehaviour
         Hud.Say("Nothing to use here");
     }
 
-    // ------------------------------------------------------------------ build mode
     public void BeginBuild(BuildDef d)
     {
         sel = d;
@@ -345,7 +337,6 @@ public class PlayerCtl : MonoBehaviour
             if (!Factory.I.CanPlace(sel, cell.x, cell.y, useRot, out why)) { Hud.Say(why); Sfx.Play("error", 0.6f); return; }
             if (!Inv.Spend(sel.cost)) { Hud.Say("Need " + Inv.MissingText(sel.cost)); Sfx.Play("error", 0.6f); return; }
         }
-        // turn the previous belt of this drag towards the new one so the line bends smoothly
         if (haveLast)
         {
             var lb = Factory.I.At(lastBeltCell.x, lastBeltCell.y) as Belt;
@@ -361,7 +352,6 @@ public class PlayerCtl : MonoBehaviour
         haveLast = true;
     }
 
-    // ------------------------------------------------------------------ demolish mode
     void UpdateDemolish()
     {
         SetGhost(false);

@@ -1,7 +1,5 @@
 using UnityEngine;
 
-// Creates URP materials at runtime from base materials that BuildScript stores in Assets/Resources.
-// (Using the stored base materials is what keeps their shader variants in the build.)
 public static class GameMats
 {
     static Material lit, emi, inst, ghost, unlit;

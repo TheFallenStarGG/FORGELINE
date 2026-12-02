@@ -4,7 +4,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// A button that reports whether it is currently held down (used for MINE and PLACE).
 public class HoldBtn : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
 {
     public bool Held;
@@ -21,7 +20,6 @@ public class PadRef
     public HoldBtn hold;
 }
 
-// Tiny UI toolkit: every sprite is generated in code, so there are no image files.
 public static class Ui
 {
     public static readonly Color Accent = new Color(1f, 0.69f, 0.13f, 1f);
@@ -110,7 +108,6 @@ public static class Ui
         }
     }
 
-    // rounded rectangle, 9-sliced so it stretches to any size
     public static Sprite RRect(int r)
     {
         Sprite s;
@@ -203,7 +200,6 @@ public static class Ui
         return b;
     }
 
-    // round on-screen game button; onClick == null makes it a hold button (read PadRef.hold.Held)
     public static PadRef Pad(Transform parent, string label, Vector2 anchor, Vector2 pos, float size, Color tint, Action onClick, int fontSize = 36)
     {
         var rt = RT(label + "Pad", parent, anchor, pos, new Vector2(size, size));
@@ -223,7 +219,6 @@ public static class Ui
         return p;
     }
 
-    // a vertical scrolling list; add rows to 'content'
     public static RectTransform ScrollList(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, out RectTransform content)
     {
         var rt = RT("Scroll", parent, anchor, pos, size);

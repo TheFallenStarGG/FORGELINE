@@ -3,9 +3,6 @@ using UnityEngine;
 
 public enum Fit { Height, Footprint, Width, Length }
 
-// Loads the downloaded 3D model packs (Assets/Resources/Downloaded/<pack>/, filled by tools/fetch_assets.sh) and
-// places them on buildings. Every use is optional: if a pack or a model name is missing, the procedural
-// version that was already built stays visible, so the game never breaks because a download failed.
 public static class Mdl
 {
     const string Root = "Downloaded/";
@@ -25,7 +22,6 @@ public static class Mdl
         return m;
     }
 
-    // first keyword that matches wins; among matches the shortest name (the plain variant) wins
     public static GameObject Find(string pack, params string[] keys)
     {
         var all = Pack(pack);
@@ -95,8 +91,6 @@ public static class Mdl
         return b;
     }
 
-    // Spawns a model, scales it so one dimension equals 'size' metres, and stands it with its base centre at localPos.
-    // Returns null (and changes nothing) if the model isn't available.
     public static Transform Spawn(string pack, string[] keys, Transform parent, Vector3 localPos, Fit fit, float size, float yaw)
     {
         var prefab = Find(pack, keys);
@@ -104,7 +98,6 @@ public static class Mdl
         GameObject pivotGo = null;
         try
         {
-            // measure at the world origin, unrotated, so the building's own rotation can't skew the numbers
             pivotGo = new GameObject("model_" + prefab.name);
             var inst = Object.Instantiate(prefab);
             inst.name = "Model";
@@ -142,7 +135,6 @@ public static class Mdl
         }
     }
 
-    // Spawn a model; if it worked, hide the procedural parts it replaces.
     public static bool Swap(GameObject[] hide, string pack, string[] keys, Transform parent, Vector3 localPos, Fit fit, float size, float yaw = 0f)
     {
         var t = Spawn(pack, keys, parent, localPos, fit, size, yaw);
@@ -154,7 +146,6 @@ public static class Mdl
 
     public static string[] K(params string[] keys) { return keys; }
 
-    // text for the in-game MODEL LIST panel: what each pack contains and which models were used
     public static string Describe(string[] packs)
     {
         string s = "";

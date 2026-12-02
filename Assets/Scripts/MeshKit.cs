@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Hand-made low-poly meshes (no art files needed) and a helper that merges many static meshes into a few draw calls.
 public static class MeshKit
 {
     static Mesh cube, cyl, cone;
@@ -9,7 +8,6 @@ public static class MeshKit
 
     public static Mesh Cube { get { if (cube == null) cube = BuildCube(); return cube; } }
     public static Mesh Cylinder { get { if (cyl == null) cyl = BuildCylinder(10); return cyl; } }
-    // base at y = 0, apex at y = 1, radius 0.5
     public static Mesh Cone { get { if (cone == null) cone = BuildCone(8); return cone; } }
 
     class MB
@@ -65,7 +63,6 @@ public static class MeshKit
         return b.Build();
     }
 
-    // radius 0.5, height 1, centred on the origin
     static Mesh BuildCylinder(int seg)
     {
         var b = new MB();
@@ -101,7 +98,6 @@ public static class MeshKit
         return b.Build();
     }
 
-    // flat rectangle facing up, centred, u across (0..1), v along (0..vTiles); used for the moving belt surface
     public static Mesh Plane(float w, float l, float vTiles)
     {
         int key = Mathf.RoundToInt(l * 100f) * 1000 + Mathf.RoundToInt(w * 10f);
@@ -122,7 +118,6 @@ public static class MeshKit
     }
 }
 
-// Collects many meshes that share one material and merges them into as few Meshes as the 16-bit index limit allows.
 public class Batcher
 {
     readonly List<CombineInstance> list = new List<CombineInstance>();

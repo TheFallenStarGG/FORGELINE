@@ -3,14 +3,12 @@ using UnityEngine;
 
 public static class G
 {
-    public const int N = 128;          // cells per side
-    public const float CELL = 2f;      // metres per cell
+    public const int N = 128;
+    public const float CELL = 2f;
     public const float SIZE = N * CELL;
 
-    // direction index: 0 = +Z, 1 = +X, 2 = -Z, 3 = -X (turning clockwise seen from above)
     public static readonly int[] DX = { 0, 1, 0, -1 };
     public static readonly int[] DZ = { 1, 0, -1, 0 };
-    // "right hand" of each direction
     public static readonly int[] RX = { 1, 0, -1, 0 };
     public static readonly int[] RZ = { 0, -1, 0, 1 };
 
@@ -35,11 +33,9 @@ public class ResourceNode : MonoBehaviour
     public string PurityName { get { return mult < 0.9f ? "impure" : (mult > 1.5f ? "pure" : "normal"); } }
 }
 
-// Generates the map from a seed: terrain heights, ground colours, resource nodes, trees and rocks.
-// The middle of the map is a perfectly flat plateau (that's where you build); mountains rise around it.
 public static class World
 {
-    const int VN = 257;   // height samples per side, 1 m apart
+    const int VN = 257;
     static float ox, oz;
 
     public static int Seed;
@@ -63,7 +59,7 @@ public static class World
     {
         float dx = x - 128f, dz = z - 128f;
         float d = Mathf.Sqrt(dx * dx + dz * dz);
-        float r0 = 66f + 16f * (Mathf.PerlinNoise(ox + 57f + x * 0.018f, oz + 57f + z * 0.018f) * 2f - 1f);   // 50..82 m
+        float r0 = 66f + 16f * (Mathf.PerlinNoise(ox + 57f + x * 0.018f, oz + 57f + z * 0.018f) * 2f - 1f);
         float t = Mathf.Clamp01((d - r0) / 46f);
         t = t * t * (3f - 2f * t);
         float h = t * (6f + Fbm(x, z) * 34f);
@@ -102,7 +98,6 @@ public static class World
         PlaceDecor(root, rng);
     }
 
-    // ------------------------------------------------------------------ ground colours (one 512x512 texture for the whole map)
     static Texture2D MakeGroundTexture()
     {
         const int T = 512;
@@ -125,7 +120,6 @@ public static class World
                 Color c = Color.Lerp(grass, rock, Mathf.Max(rt, hi * 0.8f));
                 float snow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(26f, 34f, h + n2 * 4f));
                 c = Color.Lerp(c, new Color(0.92f, 0.94f, 0.97f), snow * (1f - rt * 0.6f));
-                // the buildable plateau is a little drier so it reads as "your land"
                 if (h < 0.01f) c = Color.Lerp(c, new Color(0.50f, 0.52f, 0.30f), 0.25f);
                 px[py * T + pxl] = (Color32)c;
             }
@@ -137,7 +131,6 @@ public static class World
         return tex;
     }
 
-    // ------------------------------------------------------------------ terrain meshes: 4 x 4 chunks of 64 x 64 m
     static void BuildTerrainMeshes(Transform root, Material mat)
     {
         const int CH = 64, PER = 4;
@@ -183,10 +176,8 @@ public static class World
             }
     }
 
-    // ------------------------------------------------------------------ resource nodes
     static void PlaceNodes(Transform root, System.Random rng)
     {
-        // item, min distance from the spawn (cells), max distance
         object[][] specs =
         {
             new object[] { Item.IronOre, 7, 12 }, new object[] { Item.IronOre, 12, 20 }, new object[] { Item.IronOre, 16, 24 },
@@ -277,7 +268,6 @@ public static class World
         return null;
     }
 
-    // ------------------------------------------------------------------ trees and rocks (merged into a handful of meshes)
     static void PlaceDecor(Transform root, System.Random rng)
     {
         var holder = new GameObject("Decor");

@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Shared look of every machine: materials and tiny helpers that make boxes / cylinders / cones.
 public static class Vis
 {
     public static Material Dark, Steel, Yellow, Rust, Blue, Orange, Teal, Purple, Crate, FoundryBody;
@@ -29,7 +28,6 @@ public static class Vis
         GlowAmber = GameMats.Emissive(new Color(0.2f, 0.12f, 0.02f), new Color(1f, 0.7f, 0.1f), 1.4f);
         GlowRed = GameMats.Emissive(new Color(0.25f, 0.02f, 0.02f), new Color(1f, 0.15f, 0.1f), 2.2f);
 
-        // belt surface: dark rubber with lighter chevrons, scrolled by Factory.Update
         var tex = new Texture2D(32, 32, TextureFormat.RGBA32, true);
         var px = new Color32[32 * 32];
         for (int y = 0; y < 32; y++)
@@ -57,18 +55,16 @@ public static class Vis
     }
 
     public static GameObject Box(Transform p, Vector3 pos, Vector3 size, Material m) { return Make(MeshKit.Cube, p, pos, size, m); }
-    // size = diameter, height, diameter
     public static GameObject Cyl(Transform p, Vector3 pos, Vector3 size, Material m) { return Make(MeshKit.Cylinder, p, pos, size, m); }
     public static GameObject Cone(Transform p, Vector3 pos, Vector3 size, Material m) { return Make(MeshKit.Cone, p, pos, size, m); }
 }
 
-// ----------------------------------------------------------------------------------------------- conveyor belt
 public class Belt : Building
 {
-    public const float Speed = 1f;      // cells per second
-    public const float Gap = 0.5f;      // minimum spacing between items (in cells)
+    public const float Speed = 1f;
+    public const float Gap = 0.5f;
 
-    readonly List<float> pos = new List<float>();   // index 0 = front-most item; 0 = back edge of the belt, 1 = front edge
+    readonly List<float> pos = new List<float>();
     readonly List<Item> its = new List<Item>();
     bool curved;
     int sideDir;
@@ -87,7 +83,6 @@ public class Belt : Building
         return bl != null && bl.ax + G.DX[bl.rot] == ax && bl.az + G.DZ[bl.rot] == az;
     }
 
-    // A belt with no belt behind it but one feeding in from the side is drawn as a corner.
     public void RefreshShape()
     {
         int back = (rot + 2) % 4, left = (rot + 3) % 4, right = (rot + 1) % 4;
@@ -123,7 +118,6 @@ public class Belt : Building
 
     static Mesh PlaneFor(float len) { return MeshKit.Plane(1.3f, len, len * 2f); }
 
-    // one straight piece from a to b (local space). The slab can reach 'extra' further back so corners are filled in.
     void Seg(Transform t, Vector3 a, Vector3 b, float extra)
     {
         Vector3 dir = b - a;
@@ -206,7 +200,6 @@ public class Belt : Building
     public override string Status() { return its.Count + " item(s) on belt"; }
 }
 
-// ----------------------------------------------------------------------------------------------- miner
 public class Miner : Building
 {
     ResourceNode node;
@@ -216,7 +209,6 @@ public class Miner : Building
     bool running;
 
     float Mk { get { return def.kind == BuildKind.MinerMk2 ? 2f : 1f; } }
-    // items per second: 0.5 on a normal node, scaled by purity and Mk
     public float Rate { get { return node == null ? 0f : 0.5f * node.mult * Mk; } }
 
     public override void Build()
@@ -233,7 +225,7 @@ public class Miner : Building
         Vis.Cyl(t, new Vector3(0f, 2.7f, 0f), new Vector3(0.7f, 0.35f, 0.7f), Vis.Steel);
         var r = Vis.Box(t, new Vector3(0f, 3.0f, 0f), new Vector3(1.5f, 0.1f, 0.18f), Vis.Steel);
         rotor = r.transform;
-        Vis.Box(t, new Vector3(0f, 1.2f, 1.0f), new Vector3(0.5f, 0.35f, 0.7f), Vis.Steel);        // output chute
+        Vis.Box(t, new Vector3(0f, 1.2f, 1.0f), new Vector3(0.5f, 0.35f, 0.7f), Vis.Steel);
         Vis.Box(t, new Vector3(0.45f, 2.3f, 0.45f), new Vector3(0.14f, 0.14f, 0.14f), mk2 ? Vis.GlowAmber : Vis.GlowGreen);
         Box(new Vector3(0f, 1.5f, 0f), new Vector3(2f, 3f, 2f));
     }
@@ -272,7 +264,6 @@ public class Miner : Building
     }
 }
 
-// ----------------------------------------------------------------------------------------------- smelter / constructor / foundry / assembler
 public class Machine : Building
 {
     public MachineKind kind;
@@ -298,7 +289,7 @@ public class Machine : Building
             case BuildKind.Foundry: kind = MachineKind.Foundry; break;
             default: kind = MachineKind.Assembler; break;
         }
-        float hw = def.w * 1f, hl = def.d * 1f;   // half width / half length in metres
+        float hw = def.w * 1f, hl = def.d * 1f;
         Vis.Box(t, new Vector3(0f, 0.12f, 0f), new Vector3(hw * 2f - 0.1f, 0.24f, hl * 2f - 0.1f), Vis.Dark);
 
         switch (kind)
@@ -338,7 +329,6 @@ public class Machine : Building
                 Box(new Vector3(0f, 1.2f, 0f), new Vector3(5.9f, 2.4f, 3.9f));
                 break;
         }
-        // input hoppers at the back, output spout at the front
         Vis.Box(t, new Vector3(0f, 0.45f, hl - 0.55f), new Vector3(0.7f, 0.5f, 1.1f), Vis.Steel);
         if (def.w == 3)
         {
@@ -367,7 +357,6 @@ public class Machine : Building
 
     public override void Removed()
     {
-        // everything still inside goes back to the player
         if (recipe == null) return;
         for (int i = 0; i < recipe.ins.Length; i++) if (inBuf[i] > 0) Inv.Add(recipe.ins[i].item, inBuf[i]);
         if (outCount > 0) Inv.Add(recipe.output, outCount);
@@ -454,7 +443,6 @@ public class Machine : Building
     }
 }
 
-// ----------------------------------------------------------------------------------------------- splitter / merger
 public class Router : Building
 {
     bool has;
@@ -514,7 +502,6 @@ public class Router : Building
     public override string Status() { return IsSplitter ? "Splits into front / left / right" : "Merges into front"; }
 }
 
-// ----------------------------------------------------------------------------------------------- storage crate
 public class Storage : Building
 {
     public const int Cap = 400;
@@ -570,7 +557,6 @@ public class Storage : Building
     public override string Status() { return total + " / " + Cap + " items"; }
 }
 
-// ----------------------------------------------------------------------------------------------- research sink
 public class Sink : Building
 {
     public int received;

@@ -21,7 +21,6 @@ public class SaveData
     public List<BSave> bs = new List<BSave>();
 }
 
-// Autosave and pause hooks.
 public class GameHost : MonoBehaviour
 {
     float t;
@@ -35,7 +34,6 @@ public class GameHost : MonoBehaviour
     void OnApplicationQuit() { if (Game.Running) Game.Save(); }
 }
 
-// Start-up: builds camera, light, post-processing, player and HUD from code, then runs the menu / world lifecycle.
 public static class Game
 {
     public static bool Running;
@@ -145,7 +143,6 @@ public static class Game
         pgo.transform.position = new Vector3(128f, 0.3f, 128f);
     }
 
-    // ------------------------------------------------------------------ world lifecycle
     public static void NewWorld()
     {
         host.StartCoroutine(StartRoutine(Random.Range(1, 999999), null));
@@ -222,7 +219,6 @@ public static class Game
         }
         else
         {
-            // starter kit
             Inv.Add(Item.IronPlate, 40);
             Inv.Add(Item.IronRod, 20);
             Inv.Add(Item.Concrete, 10);
@@ -240,7 +236,6 @@ public static class Game
         if (data == null) Hud.ShowHelp();
     }
 
-    // ------------------------------------------------------------------ saving
     public static void Save()
     {
         if (!Running || Factory.I == null) return;

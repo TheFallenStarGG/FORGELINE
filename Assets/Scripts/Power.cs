@@ -1,14 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// One connected electrical network: poles that can reach each other plus every machine / generator a pole serves.
 public class PowerNet
 {
     public readonly List<Building> members = new List<Building>();
     public readonly List<PowerPole> poles = new List<PowerPole>();
     public float supply, demand;
-    public float sat = 1f;     // 0..1 share of the demand that can be met (machines slow down below 1)
-    public float load;         // 0..1 how hard the generators are working
+    public float sat = 1f;
+    public float load;
 }
 
 public class PowerPole : Building
@@ -79,7 +78,6 @@ public class CoalGenerator : Building
 
     public override void Tick(float dt)
     {
-        // light the next piece of coal only when somebody on the network wants power
         if (burnLeft <= 0f && fuel > 0 && net != null && net.demand > 0.01f)
         {
             fuel--;
