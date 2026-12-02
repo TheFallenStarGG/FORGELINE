@@ -4,7 +4,7 @@ using UnityEngine;
 // (Using the stored base materials is what keeps their shader variants in the build.)
 public static class GameMats
 {
-    static Material lit, emi, inst, ghost;
+    static Material lit, emi, inst, ghost, unlit;
 
     static Material LoadBase(string res, string shader)
     {
@@ -48,6 +48,14 @@ public static class GameMats
         m.SetColor("_BaseColor", c);
         m.SetFloat("_Smoothness", smooth);
         m.SetFloat("_Metallic", metal);
+        return m;
+    }
+
+    public static Material Unlit(Color c)
+    {
+        if (unlit == null) unlit = LoadBase("BaseUnlit", "Universal Render Pipeline/Unlit");
+        var m = new Material(unlit);
+        m.SetColor("_BaseColor", c);
         return m;
     }
 
