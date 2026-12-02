@@ -70,7 +70,7 @@ public class Hud : MonoBehaviour
         var cring = Ui.RT("cring", gameSet.transform, Mid, Vector2.zero, new Vector2(40f, 40f));
         Ui.Img(cring, Ui.Ring, new Color(1f, 1f, 1f, 0.35f));
 
-        pointsTxt = Ui.Txt(gameSet.transform, "points", "", 36, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(330f, -70f), new Vector2(600f, 120f));
+        pointsTxt = Ui.Txt(gameSet.transform, "points", "", 36, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(330f, -90f), new Vector2(600f, 170f));
         infoTxt = Ui.Txt(gameSet.transform, "info", "", 36, TextAnchor.UpperCenter, Mid, new Vector2(0f, -110f), new Vector2(1100f, 200f));
         toastTxt = Ui.Txt(gameSet.transform, "toast", "", 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(1200f, 80f));
         toastTxt.color = new Color(1f, 0.9f, 0.5f, 0f);
@@ -146,7 +146,13 @@ public class Hud : MonoBehaviour
                 var d = Defs.All[i];
                 if (d.unlock > Factory.Points && (next == null || d.unlock < next.unlock)) next = d;
             }
-            pointsTxt.text = "<b>POINTS  " + Factory.Points + "</b>" + (next != null ? "\n<size=26><color=#b8c0d0>Next unlock: " + next.name + " at " + next.unlock + "</color></size>" : "");
+            string pw = "";
+            if (Factory.PowerSupply > 0.01f || Factory.PowerDemand > 0.01f)
+            {
+                bool lack = Factory.PowerDemand > Factory.PowerSupply + 0.01f;
+                pw = "\n<size=30><color=" + (lack ? "#ff8a6a" : "#8ff0a0") + ">POWER  " + Factory.PowerDemand.ToString("0") + " / " + Factory.PowerSupply.ToString("0") + " MW</color></size>";
+            }
+            pointsTxt.text = "<b>POINTS  " + Factory.Points + "</b>" + pw + (next != null ? "\n<size=26><color=#b8c0d0>Next unlock: " + next.name + " at " + next.unlock + "</color></size>" : "");
         }
 
         // joystick
@@ -286,6 +292,7 @@ public class Hud : MonoBehaviour
         if (!Inv.Spend(r.ins)) return;
         Inv.Add(r.output, r.outN);
         Say("Crafted " + r.outN + " " + Items.Name(r.output));
+        Sfx.Play("craft", 0.7f);
         if (panelRefresh != null) panelRefresh();
     }
 
@@ -373,6 +380,39 @@ public class Hud : MonoBehaviour
         return l;
     }
 
+    // ---- coal generator
+    public static void OpenGenerator(CoalGenerator g) { if (I != null && !Blocking) I.DoGenerator(g); }
+
+    void DoGenerator(CoalGenerator g)
+    {
+        var box = OpenPanel("COAL GENERATOR", new Vector2(1000f, 760f), true);
+        var txt = Ui.Txt(box, "t", "", 36, TextAnchor.UpperCenter, Mid, new Vector2(0f, 120f), new Vector2(900f, 360f));
+        Ui.Btn(box, "ADD 10 COAL", Mid, new Vector2(0f, -170f), new Vector2(520f, 100f), true, () => { g.AddFuel(10); if (panelRefresh != null) panelRefresh(); }, 40);
+        Ui.Btn(box, "FILL TANK", Mid, new Vector2(0f, -290f), new Vector2(520f, 100f), false, () => { g.AddFuel(CoalGenerator.MaxFuel); if (panelRefresh != null) panelRefresh(); }, 40);
+        panelRefresh = () =>
+        {
+            if (g == null) { ClosePanel(); return; }
+            string t = "<b>Fuel  " + g.fuel + " / " + CoalGenerator.MaxFuel + "</b>      Coal in backpack  <color=#ffd25a>" + Inv.Get(Item.Coal) + "</color>\n\n";
+            t += g.Status().Replace("\n", "  ") + "\n\n";
+            t += "<size=28><color=#b8c0d0>It only burns coal while machines on its network want power.\nA belt of coal into any side keeps it fuelled automatically.</color></size>";
+            txt.text = t;
+        };
+        panelRefresh();
+    }
+
+    // ---- model list (shows which downloaded models are available / in use)
+    void DoModels(Action back)
+    {
+        var box = OpenPanel("MODEL LIST", new Vector2(1300f, 900f), false);
+        RectTransform content;
+        Ui.ScrollList(box, Mid, new Vector2(0f, -30f), new Vector2(1240f, 650f), out content);
+        string text = Mdl.Describe(new[] { "conveyor-kit", "city-industrial" });
+        float h = Mathf.Max(300f, Mathf.CeilToInt(text.Length / 55f) * 34f + 120f);
+        var row = Ui.Row(content, h, new Color(0.08f, 0.1f, 0.14f, 0.97f), null);
+        Ui.Txt(row, "t", text, 28, TextAnchor.UpperLeft, new Vector2(0.5f, 1f), new Vector2(0f, -h * 0.5f), new Vector2(1100f, h - 20f));
+        Ui.Btn(box, "BACK", Mid, new Vector2(0f, -400f), new Vector2(360f, 90f), true, () => { if (back != null) back(); else ClosePanel(); }, 40);
+    }
+
     // ---- help
     void DoHelp(Action back)
     {
@@ -383,10 +423,12 @@ public class Hud : MonoBehaviour
             "<b>2.</b> Open <b>PACK</b> to hand-craft ingots, plates, rods, wire and concrete.\n" +
             "<b>3.</b> Open <b>BUILD</b>, pick a machine, aim at the ground (green = OK) and tap <b>PLACE</b>.\n" +
             "     Belts: hold PLACE and sweep along the ground. ROT turns a machine.\n" +
-            "<b>4.</b> Machines take items from any side and output out the front arrow.\n" +
-            "     Put a <b>Miner</b> on a node, belt it into a <b>Smelter</b>, then a <b>Constructor</b>, then a <b>Research Sink</b>.\n" +
-            "<b>5.</b> Tap <b>USE</b> on a Smelter or Constructor to choose its recipe.\n" +
-            "<b>6.</b> Sink points unlock new machines. The game autosaves.";
+            "<b>4.</b> <color=#ffd25a>POWER:</color> machines and miners need electricity. Build a <b>Coal Generator</b> and a <b>Power Pole</b> next to your\n" +
+            "     machines (poles power everything within 9 m). Tap <b>USE</b> on the generator to hand-feed it coal, or belt coal in.\n" +
+            "<b>5.</b> Machines take items from any side and output out the front arrow.\n" +
+            "     Miner > Belt > Smelter > Belt > Constructor > Belt > Research Sink.\n" +
+            "<b>6.</b> Tap <b>USE</b> on a Smelter or Constructor to choose its recipe.\n" +
+            "<b>7.</b> Sink points unlock new machines (Solar Panels at 600). The game autosaves.";
         Ui.Txt(box, "t", t, 33, TextAnchor.UpperLeft, Mid, new Vector2(0f, 30f), new Vector2(1380f, 650f));
         Ui.Btn(box, "OK", Mid, new Vector2(0f, -370f), new Vector2(360f, 100f), true, () => { if (back != null) back(); else ClosePanel(); }, 44);
     }
@@ -416,13 +458,25 @@ public class Hud : MonoBehaviour
 
     void DoPause()
     {
-        var box = OpenPanel("PAUSED", new Vector2(800f, 860f), true);
-        Ui.Btn(box, "RESUME", Mid, new Vector2(0f, 190f), new Vector2(520f, 110f), true, ClosePanel, 44);
-        Ui.Btn(box, "SAVE GAME", Mid, new Vector2(0f, 50f), new Vector2(520f, 110f), false, () => { Game.Save(); Say("Game saved"); }, 42);
-        Ui.Btn(box, "HOW TO PLAY", Mid, new Vector2(0f, -90f), new Vector2(520f, 110f), false, () => DoHelp(DoPause), 40);
+        var box = OpenPanel("PAUSED", new Vector2(800f, 1000f), true);
+        Ui.Btn(box, "RESUME", Mid, new Vector2(0f, 330f), new Vector2(520f, 100f), true, ClosePanel, 42);
+        Ui.Btn(box, "SAVE GAME", Mid, new Vector2(0f, 205f), new Vector2(520f, 100f), false, () => { Game.Save(); Say("Game saved"); }, 40);
+        Button snd = null, mus = null;
+        snd = Ui.Btn(box, "SOUND: " + (Sfx.SoundOn ? "ON" : "OFF"), Mid, new Vector2(0f, 80f), new Vector2(520f, 100f), false, () =>
+        {
+            Sfx.SetSound(!Sfx.SoundOn);
+            snd.GetComponentInChildren<Text>().text = "SOUND: " + (Sfx.SoundOn ? "ON" : "OFF");
+        }, 40);
+        mus = Ui.Btn(box, "MUSIC: " + (Sfx.MusicOn ? "ON" : "OFF"), Mid, new Vector2(0f, -45f), new Vector2(520f, 100f), false, () =>
+        {
+            Sfx.SetMusic(!Sfx.MusicOn);
+            mus.GetComponentInChildren<Text>().text = "MUSIC: " + (Sfx.MusicOn ? "ON" : "OFF");
+        }, 40);
+        Ui.Btn(box, "MODEL LIST", Mid, new Vector2(0f, -170f), new Vector2(520f, 100f), false, () => DoModels(DoPause), 40);
+        Ui.Btn(box, "HOW TO PLAY", Mid, new Vector2(0f, -295f), new Vector2(520f, 100f), false, () => DoHelp(DoPause), 40);
         bool confirm = false;
         Button nw = null;
-        nw = Ui.Btn(box, "NEW WORLD", Mid, new Vector2(0f, -230f), new Vector2(520f, 110f), false, () =>
+        nw = Ui.Btn(box, "NEW WORLD", Mid, new Vector2(0f, -420f), new Vector2(520f, 100f), false, () =>
         {
             if (!confirm) { confirm = true; nw.GetComponentInChildren<Text>().text = "TAP AGAIN TO CONFIRM"; nw.GetComponentInChildren<Text>().fontSize = 30; }
             else { ClosePanel(); Game.NewWorld(); }
