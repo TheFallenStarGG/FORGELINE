@@ -1,7 +1,13 @@
 # One asset pack per line:   name|direct download URL|optional fallback URL|optional fallback URL ...
-# Lines starting with # are ignored. Each pack lands in Assets/Resources/Downloaded/<n>/ during CI
+# Lines starting with # are ignored. Each pack lands in Assets/Resources/Downloaded/<name>/ during CI
 # (never committed: it is in .gitignore). The first URL that works wins; a pack that fails to download
 # is skipped with a warning and the game keeps its built-in procedural version of that part.
 #
+# conveyor-kit:     Kenney Conveyor Kit (CC0). Robot arms, scanners, boxes, conveyors, structures.
+#                   File name taken from the OpenGameArt page (kenney_conveyor-kit.zip).
+# city-industrial:  Kenney City Kit (Industrial) (CC0). Chimneys, tanks, factory buildings.
+#                   File name taken from the OpenGameArt page (kenney_city-kit-industrial_2.0.zip).
 #
-# conveyor-kit|https://opengameart.org/sites/default/files/kenney_conveyor-kit.zip
+# Pack names matter: the game looks models up by "conveyor-kit" and "city-industrial".
+conveyor-kit|https://opengameart.org/sites/default/files/kenney_conveyor-kit.zip
+city-industrial|https://opengameart.org/sites/default/files/kenney_city-kit-industrial_2.0.zip|https://opengameart.org/sites/default/files/kenney_city-kit-industrial.zip
