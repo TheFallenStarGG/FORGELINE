@@ -141,13 +141,15 @@ public static class Recipes
     }
 }
 
-public enum BuildKind { Belt, Miner, MinerMk2, Splitter, Merger, Smelter, Constructor, Foundry, Assembler, Storage, Sink }
+// New kinds are only ever added at the END so old save files keep working.
+public enum BuildKind { Belt, Miner, MinerMk2, Splitter, Merger, Smelter, Constructor, Foundry, Assembler, Storage, Sink, PowerPole, CoalGenerator, SolarPanel }
 
 public class BuildDef
 {
     public BuildKind kind;
     public string name, desc;
     public int w, d, unlock;
+    public float draw, gen;               // power use / power made, in MW
     public ItemStack[] cost;
     public Color col;
     public bool IsMiner { get { return kind == BuildKind.Miner || kind == BuildKind.MinerMk2; } }
@@ -155,13 +157,14 @@ public class BuildDef
 
 public static class Defs
 {
-    public static readonly BuildDef[] All = new BuildDef[11];
+    public static readonly BuildDef[] All = new BuildDef[14];
 
     // order of the build menu
     public static readonly BuildKind[] Menu =
     {
-        BuildKind.Belt, BuildKind.Miner, BuildKind.Smelter, BuildKind.Constructor, BuildKind.Storage, BuildKind.Sink,
-        BuildKind.Splitter, BuildKind.Merger, BuildKind.Foundry, BuildKind.Assembler, BuildKind.MinerMk2
+        BuildKind.Belt, BuildKind.Miner, BuildKind.PowerPole, BuildKind.CoalGenerator, BuildKind.Smelter, BuildKind.Constructor,
+        BuildKind.Storage, BuildKind.Sink, BuildKind.Splitter, BuildKind.Merger, BuildKind.Foundry, BuildKind.SolarPanel,
+        BuildKind.Assembler, BuildKind.MinerMk2
     };
 
     static ItemStack S(Item i, int n) { return new ItemStack(i, n); }
@@ -186,6 +189,19 @@ public static class Defs
         D(BuildKind.Foundry, "Foundry", "Iron Ingot + Coal makes Steel Ingot.", 1, 2, 300, new Color(0.9f, 0.4f, 0.1f), S(Item.IronRod, 10), S(Item.Concrete, 10));
         D(BuildKind.Assembler, "Assembler", "Two inputs: reinforced plates, circuits, frames.", 3, 2, 800, new Color(0.3f, 0.6f, 0.9f), S(Item.ReinforcedPlate, 3), S(Item.IronRod, 10), S(Item.CopperWire, 10));
         D(BuildKind.MinerMk2, "Miner Mk2", "Twice as fast as the Mk1.", 1, 1, 2000, new Color(1f, 0.75f, 0.2f), S(Item.ReinforcedPlate, 3), S(Item.CopperWire, 10), S(Item.IronPlate, 10));
+        D(BuildKind.PowerPole, "Power Pole", "Powers every machine within 9 m. Poles link to each other within 18 m.", 1, 1, 0, new Color(0.85f, 0.8f, 0.3f), S(Item.IronRod, 2), S(Item.CopperWire, 2));
+        D(BuildKind.CoalGenerator, "Coal Generator", "Burns coal for 75 MW. Feed it by belt, or tap USE to add coal by hand.", 3, 2, 0, new Color(0.6f, 0.42f, 0.32f), S(Item.IronPlate, 8), S(Item.IronRod, 6), S(Item.CopperWire, 8), S(Item.Concrete, 4));
+        D(BuildKind.SolarPanel, "Solar Panel", "Free 20 MW, no fuel needed. Needs a Power Pole nearby.", 3, 3, 600, new Color(0.25f, 0.45f, 0.9f), S(Item.ReinforcedPlate, 2), S(Item.CopperWire, 15), S(Item.IronPlate, 10));
+
+        // power use (MW) of everything that needs electricity, and what generators make
+        All[(int)BuildKind.Miner].draw = 4f;
+        All[(int)BuildKind.MinerMk2].draw = 10f;
+        All[(int)BuildKind.Smelter].draw = 4f;
+        All[(int)BuildKind.Constructor].draw = 4f;
+        All[(int)BuildKind.Foundry].draw = 16f;
+        All[(int)BuildKind.Assembler].draw = 15f;
+        All[(int)BuildKind.CoalGenerator].gen = 75f;
+        All[(int)BuildKind.SolarPanel].gen = 20f;
     }
 
     public static BuildDef Get(BuildKind k) { return All[(int)k]; }
