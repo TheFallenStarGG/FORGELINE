@@ -2,8 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-// All sound is synthesised in code at start-up (no audio files): interface clicks, building sounds,
-// machine hums that fade with distance, wind, and a slow ambient music pad.
 public static class Sfx
 {
     const int SR = 22050;
@@ -53,7 +51,6 @@ public static class Sfx
         s.Play();
     }
 
-    // a looping 3D sound on a building; the Factory switches it on only for machines that are running and close
     public static AudioSource Attach(GameObject go, string clipName)
     {
         AudioClip c;
@@ -74,7 +71,6 @@ public static class Sfx
         else if (!on && s.isPlaying) s.Stop();
     }
 
-    // ------------------------------------------------------------------ synthesis (runs in slices so start-up never hitches)
     static System.Random rng = new System.Random(7);
     static float Noise() { return (float)(rng.NextDouble() * 2.0 - 1.0); }
     static float Tau { get { return Mathf.PI * 2f; } }
@@ -169,7 +165,6 @@ public static class Sfx
         }
         Add("step", d); yield return null;
 
-        // seamless loops: every tone completes a whole number of cycles inside the clip
         d = Buf(2f);
         for (int i = 0; i < d.Length; i++)
         {
@@ -197,7 +192,6 @@ public static class Sfx
         }
         Add("hum_gen", d); yield return null;
 
-        // wind: low-passed noise, cross-faded so it loops without a click
         int N = SR * 8, X = SR / 2;
         var src = new float[N + X];
         float l1 = 0f, l2 = 0f;
@@ -212,7 +206,6 @@ public static class Sfx
         for (int i = 0; i < N; i++) d[i] = i < X ? Mathf.Lerp(src[N + i], src[i], i / (float)X) : src[i];
         Add("wind", d); yield return null;
 
-        // ambient pad: four slow chords, each fading in and out so the 16 s loop is seamless
         float[][] chords =
         {
             new[] { 110f, 164.81f, 220f, 261.63f, 329.63f },

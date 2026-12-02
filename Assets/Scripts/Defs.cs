@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// All the static game data: items, recipes, buildable machines and the player's inventory.
 
 public enum Item
 {
@@ -70,10 +69,8 @@ public static class Items
         new Color(0.50f, 0.56f, 0.68f), new Color(0.20f, 0.72f, 0.36f), new Color(0.92f, 0.76f, 0.22f), new Color(0.36f, 0.46f, 0.74f)
     };
 
-    // points a Sink gives for one of each item
     static readonly int[] pts = { 0, 1, 1, 1, 1, 2, 2, 6, 5, 3, 1, 3, 6, 40, 30, 150, 20 };
 
-    // shape of the item as drawn on a belt: x = across, y = up, z = along the belt
     static readonly Vector3[] scales =
     {
         Vector3.one * 0.4f,
@@ -102,11 +99,9 @@ public static class Recipes
 
     static Recipes()
     {
-        // Smelter (1 input)
         M(MachineKind.Smelter, "Iron Ingot", 2f, Item.IronIngot, 1, S(Item.IronOre, 1));
         M(MachineKind.Smelter, "Copper Ingot", 2f, Item.CopperIngot, 1, S(Item.CopperOre, 1));
 
-        // Constructor (1 input)
         M(MachineKind.Constructor, "Iron Plate", 6f, Item.IronPlate, 2, S(Item.IronIngot, 3));
         M(MachineKind.Constructor, "Iron Rod", 4f, Item.IronRod, 1, S(Item.IronIngot, 1));
         M(MachineKind.Constructor, "Screw", 6f, Item.Screw, 4, S(Item.IronRod, 1));
@@ -114,15 +109,12 @@ public static class Recipes
         M(MachineKind.Constructor, "Concrete", 4f, Item.Concrete, 1, S(Item.Limestone, 3));
         M(MachineKind.Constructor, "Steel Beam", 6f, Item.SteelBeam, 1, S(Item.SteelIngot, 4));
 
-        // Foundry (2 inputs)
         M(MachineKind.Foundry, "Steel Ingot", 4f, Item.SteelIngot, 2, S(Item.IronIngot, 2), S(Item.Coal, 2));
 
-        // Assembler (2 inputs)
         M(MachineKind.Assembler, "Reinforced Plate", 10f, Item.ReinforcedPlate, 1, S(Item.IronPlate, 4), S(Item.Screw, 8));
         M(MachineKind.Assembler, "Circuit Board", 8f, Item.Circuit, 1, S(Item.CopperWire, 4), S(Item.IronPlate, 1));
         M(MachineKind.Assembler, "Modular Frame", 15f, Item.ModularFrame, 1, S(Item.ReinforcedPlate, 2), S(Item.IronRod, 8));
 
-        // by hand (instant)
         H("Iron Ingot", Item.IronIngot, 1, S(Item.IronOre, 1));
         H("Copper Ingot", Item.CopperIngot, 1, S(Item.CopperOre, 1));
         H("Iron Plate", Item.IronPlate, 2, S(Item.IronIngot, 3));
@@ -141,7 +133,6 @@ public static class Recipes
     }
 }
 
-// New kinds are only ever added at the END so old save files keep working.
 public enum BuildKind { Belt, Miner, MinerMk2, Splitter, Merger, Smelter, Constructor, Foundry, Assembler, Storage, Sink, PowerPole, CoalGenerator, SolarPanel }
 
 public class BuildDef
@@ -149,7 +140,7 @@ public class BuildDef
     public BuildKind kind;
     public string name, desc;
     public int w, d, unlock;
-    public float draw, gen;               // power use / power made, in MW
+    public float draw, gen;
     public ItemStack[] cost;
     public Color col;
     public bool IsMiner { get { return kind == BuildKind.Miner || kind == BuildKind.MinerMk2; } }
@@ -159,7 +150,6 @@ public static class Defs
 {
     public static readonly BuildDef[] All = new BuildDef[14];
 
-    // order of the build menu
     public static readonly BuildKind[] Menu =
     {
         BuildKind.Belt, BuildKind.Miner, BuildKind.PowerPole, BuildKind.CoalGenerator, BuildKind.Smelter, BuildKind.Constructor,
@@ -193,7 +183,6 @@ public static class Defs
         D(BuildKind.CoalGenerator, "Coal Generator", "Burns coal for 75 MW. Feed it by belt, or tap USE to add coal by hand.", 3, 2, 0, new Color(0.6f, 0.42f, 0.32f), S(Item.IronPlate, 8), S(Item.IronRod, 6), S(Item.CopperWire, 8), S(Item.Concrete, 4));
         D(BuildKind.SolarPanel, "Solar Panel", "Free 20 MW, no fuel needed. Needs a Power Pole nearby.", 3, 3, 600, new Color(0.25f, 0.45f, 0.9f), S(Item.ReinforcedPlate, 2), S(Item.CopperWire, 15), S(Item.IronPlate, 10));
 
-        // power use (MW) of everything that needs electricity, and what generators make
         All[(int)BuildKind.Miner].draw = 4f;
         All[(int)BuildKind.MinerMk2].draw = 10f;
         All[(int)BuildKind.Smelter].draw = 4f;
@@ -246,7 +235,6 @@ public static class Inv
         return r;
     }
 
-    // same list, but anything the player can't afford is red
     public static string CostRich(ItemStack[] s)
     {
         string r = "";

@@ -8,9 +8,6 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-// Called by GameCI (buildMethod: BuildScript.BuildAndroid).
-// Everything the project needs that normally comes from clicking in the editor is created here:
-// URP pipeline asset, base materials, skybox material, the (empty) start scene and Android player settings.
 public static class BuildScript
 {
     const string ScenePath = "Assets/Scenes/Main.unity";
@@ -67,7 +64,6 @@ public static class BuildScript
         return null;
     }
 
-    // ------------------------------------------------------------------ assets
     static void PrepareAssets()
     {
         Directory.CreateDirectory("Assets/Resources");
@@ -77,19 +73,16 @@ public static class BuildScript
         MakeMaterial("Assets/Resources/BaseLit.mat", "Universal Render Pipeline/Lit");
         MakeMaterial("Assets/Resources/BaseUnlit.mat", "Universal Render Pipeline/Unlit");
 
-        // lit material with emission switched on, so the emissive shader variant is kept in the build
         var emi = MakeMaterial("Assets/Resources/BaseLitEmissive.mat", "Universal Render Pipeline/Lit");
         emi.EnableKeyword("_EMISSION");
         emi.SetColor("_EmissionColor", Color.white);
         emi.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
         EditorUtility.SetDirty(emi);
 
-        // lit material with GPU instancing on (items on belts are drawn with Graphics.DrawMeshInstanced)
         var inst = MakeMaterial("Assets/Resources/BaseLitInst.mat", "Universal Render Pipeline/Lit");
         inst.enableInstancing = true;
         EditorUtility.SetDirty(inst);
 
-        // transparent lit material for the build ghost
         var ghost = MakeMaterial("Assets/Resources/BaseLitGhost.mat", "Universal Render Pipeline/Lit");
         ghost.SetFloat("_Surface", 1f);
         ghost.SetFloat("_Blend", 0f);
@@ -104,7 +97,6 @@ public static class BuildScript
         ghost.SetShaderPassEnabled("ShadowCaster", false);
         EditorUtility.SetDirty(ghost);
 
-        // clear afternoon sky
         var sky = MakeMaterial("Assets/Resources/Sky.mat", "Skybox/Procedural");
         sky.SetFloat("_SunSize", 0.045f);
         sky.SetFloat("_SunSizeConvergence", 5f);
@@ -143,7 +135,6 @@ public static class BuildScript
 
         ScriptableRendererData rd = null;
 
-        // 1) the same internal helper the "Create > URP Asset (with Universal Renderer)" menu uses
         try
         {
             var asm = typeof(UniversalRenderPipelineAsset).Assembly;
@@ -158,7 +149,6 @@ public static class BuildScript
         }
         catch (Exception e) { Debug.LogWarning("CreateRendererAsset reflection failed: " + e.Message); }
 
-        // 2) fallback: create it by hand and let ResourceReloader fill in shaders / post-process data
         if (rd == null)
         {
             Debug.LogWarning("Falling back to manual UniversalRendererData creation.");
@@ -174,7 +164,6 @@ public static class BuildScript
         var rp = UniversalRenderPipelineAsset.Create(rd);
         AssetDatabase.CreateAsset(rp, assetPath);
 
-        // tuned for phones; set through SerializedObject so a renamed field only skips that line
         var so = new SerializedObject(rp);
         SetFloat(so, "m_ShadowDistance", 70f);
         SetInt(so, "m_ShadowCascadeCount", 2);
@@ -210,9 +199,6 @@ public static class BuildScript
     static void SetInt(SerializedObject so, string n, int v) { var p = so.FindProperty(n); if (p != null) p.intValue = v; else Debug.LogWarning("URP field missing: " + n); }
     static void SetBool(SerializedObject so, string n, bool v) { var p = so.FindProperty(n); if (p != null) p.boolValue = v; else Debug.LogWarning("URP field missing: " + n); }
 
-    // ------------------------------------------------------------------ app icon
-    // Upload a square PNG named icon.png (any capitalisation) to the repo root and it becomes the app icon.
-    // No icon.png, or any problem with it, just means Unity's default icon is used; this never fails the build.
     static void ApplyIcon()
     {
         try
@@ -272,11 +258,6 @@ public static class BuildScript
         }
     }
 
-    // ------------------------------------------------------------------ signing
-    // Signs the APK with signing/forgeline.keystore so every build installs as an update of the last one.
-    // The workflow writes the password to signing/keystore-pass.txt just before the build and deletes it right after.
-    // No keystore yet: warns and uses Unity's temporary debug key. Keystore but no password: fails on purpose,
-    // because a silently debug-signed APK can't be installed over the previous one.
     static void ApplySigning()
     {
         string root = Directory.GetParent(Application.dataPath).FullName;
@@ -303,7 +284,6 @@ public static class BuildScript
         Debug.Log("SIGNING: using " + keystore + " (alias forgeline).");
     }
 
-    // ------------------------------------------------------------------ player settings
     static void ConfigurePlayer()
     {
         PlayerSettings.companyName = "FPSStart";
@@ -317,7 +297,6 @@ public static class BuildScript
         PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
         PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low);
 
-        // keep all engine components (this game builds everything from code, so the stripper can't tell what's used)
         PlayerSettings.stripEngineCode = false;
 
         PlayerSettings.colorSpace = ColorSpace.Linear;

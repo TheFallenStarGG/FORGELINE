@@ -4,7 +4,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// All on-screen UI: game buttons, joystick, info text, and the panels (build menu, backpack, machines, menus).
 public class Hud : MonoBehaviour
 {
     public static Hud I;
@@ -30,7 +29,6 @@ public class Hud : MonoBehaviour
     public static void Say(string s) { if (I != null) I.ToastNow(s); }
     public static void SetInfo(string s) { if (I != null) I.infoStr = s; }
 
-    // ------------------------------------------------------------------ creation
     public static void Create()
     {
         var go = new GameObject("HUD");
@@ -58,13 +56,11 @@ public class Hud : MonoBehaviour
 
         gameSet = Ui.Stretch("GameHud", root).gameObject;
 
-        // joystick (ring follows the thumb; a faint hint shows where it starts)
         joyRing = Ui.RT("joyRing", gameSet.transform, Vector2.zero, new Vector2(260f, 260f), new Vector2(260f, 260f));
         joyRingImg = Ui.Img(joyRing, Ui.Ring, new Color(1f, 1f, 1f, 0.2f));
         joyKnob = Ui.RT("joyKnob", gameSet.transform, Vector2.zero, new Vector2(260f, 260f), new Vector2(110f, 110f));
         joyKnobImg = Ui.Img(joyKnob, Ui.Disc, new Color(1f, 1f, 1f, 0.25f));
 
-        // crosshair
         var dot = Ui.RT("dot", gameSet.transform, Mid, Vector2.zero, new Vector2(10f, 10f));
         Ui.Img(dot, Ui.Disc, new Color(1f, 1f, 1f, 0.9f));
         var cring = Ui.RT("cring", gameSet.transform, Mid, Vector2.zero, new Vector2(40f, 40f));
@@ -123,7 +119,6 @@ public class Hud : MonoBehaviour
         toastT = 2.2f;
     }
 
-    // ------------------------------------------------------------------ per frame
     void Update()
     {
         if (toastT > 0f)
@@ -155,7 +150,6 @@ public class Hud : MonoBehaviour
             pointsTxt.text = "<b>POINTS  " + Factory.Points + "</b>" + pw + (next != null ? "\n<size=26><color=#b8c0d0>Next unlock: " + next.name + " at " + next.unlock + "</color></size>" : "");
         }
 
-        // joystick
         float sf = canvas.scaleFactor;
         var p = PlayerCtl.I;
         if (p != null && p.JoyActive)
@@ -182,7 +176,6 @@ public class Hud : MonoBehaviour
         if (refreshT <= 0f) { refreshT = 0.25f; panelRefresh(); }
     }
 
-    // ------------------------------------------------------------------ panels
     RectTransform OpenPanel(string title, Vector2 size, bool closable)
     {
         ClosePanel();
@@ -214,7 +207,6 @@ public class Hud : MonoBehaviour
         Ui.Txt(box, "m", msg, 48, TextAnchor.MiddleCenter, Mid, Vector2.zero, new Vector2(800f, 200f));
     }
 
-    // ---- build menu
     public static void OpenBuildMenu() { if (I != null && !Blocking) I.DoBuildMenu(); }
 
     void DoBuildMenu()
@@ -245,7 +237,6 @@ public class Hud : MonoBehaviour
         }
     }
 
-    // ---- backpack + hand crafting
     public static void OpenPack() { if (I != null && !Blocking) I.DoPack(); }
 
     static string InvText()
@@ -296,7 +287,6 @@ public class Hud : MonoBehaviour
         if (panelRefresh != null) panelRefresh();
     }
 
-    // ---- machine (recipe picker)
     public static void OpenMachine(Machine m) { if (I != null && !Blocking) I.DoMachine(m); }
 
     void DoMachine(Machine m)
@@ -328,7 +318,6 @@ public class Hud : MonoBehaviour
         panelRefresh();
     }
 
-    // ---- storage
     public static void OpenStorage(Storage s) { if (I != null && !Blocking) I.DoStorage(s); }
 
     void DoStorage(Storage s)
@@ -347,7 +336,6 @@ public class Hud : MonoBehaviour
         panelRefresh();
     }
 
-    // ---- sink
     public static void OpenSink(Sink s) { if (I != null && !Blocking) I.DoSink(s); }
 
     void DoSink(Sink s)
@@ -380,7 +368,6 @@ public class Hud : MonoBehaviour
         return l;
     }
 
-    // ---- coal generator
     public static void OpenGenerator(CoalGenerator g) { if (I != null && !Blocking) I.DoGenerator(g); }
 
     void DoGenerator(CoalGenerator g)
@@ -400,7 +387,6 @@ public class Hud : MonoBehaviour
         panelRefresh();
     }
 
-    // ---- model list (shows which downloaded models are available / in use)
     void DoModels(Action back)
     {
         var box = OpenPanel("MODEL LIST", new Vector2(1300f, 900f), false);
@@ -413,7 +399,6 @@ public class Hud : MonoBehaviour
         Ui.Btn(box, "BACK", Mid, new Vector2(0f, -400f), new Vector2(360f, 90f), true, () => { if (back != null) back(); else ClosePanel(); }, 40);
     }
 
-    // ---- help
     void DoHelp(Action back)
     {
         var box = OpenPanel("HOW TO PLAY", new Vector2(1500f, 900f), false);
@@ -435,7 +420,6 @@ public class Hud : MonoBehaviour
 
     public static void ShowHelp() { if (I != null) I.DoHelp(null); }
 
-    // ---- main menu / pause
     public static void ShowMain(bool hasSave) { I.DoMain(hasSave); }
 
     void DoMain(bool hasSave)
