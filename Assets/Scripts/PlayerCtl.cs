@@ -25,7 +25,7 @@ public class PlayerCtl : MonoBehaviour
     float yaw, pitch, vy;
     int joyFinger = -1, lookFinger = -1;
     Vector2 moveIn;
-    float mineT;
+    float mineT, stepDist;
 
     // build ghost
     GameObject ghost;
@@ -131,7 +131,14 @@ public class PlayerCtl : MonoBehaviour
         vy -= 22f * Time.deltaTime;
         Vector3 vel = dir * 7.5f;
         vel.y = vy;
+        Vector3 before = transform.position;
         cc.Move(vel * Time.deltaTime);
+        if (cc.isGrounded)
+        {
+            Vector3 d = transform.position - before; d.y = 0f;
+            stepDist += d.magnitude;
+            if (stepDist > 2.3f) { stepDist = 0f; Sfx.Play("step", 0.35f, Random.Range(0.85f, 1.1f)); }
+        }
 
         if (transform.position.y < -20f) Teleport(G.CellCenter(G.N / 2, G.N / 2) + Vector3.up * 0.5f, yaw);
     }
@@ -154,7 +161,7 @@ public class PlayerCtl : MonoBehaviour
                 info = "<b>" + b.def.name + "</b>";
                 string st = b.Status();
                 if (st.Length > 0) info += "\n" + st;
-                if (b is Machine || b is Storage || b is Sink) info += "\n<size=26>tap USE to open</size>";
+                if (b.Usable) info += "\n<size=26>tap USE to open</size>";
             }
             else if (n != null) info = "<b>" + Items.Name(n.item) + " node</b> (" + n.PurityName + ")\n<size=26>hold MINE to gather, or build a Miner on it</size>";
         }
@@ -172,6 +179,7 @@ public class PlayerCtl : MonoBehaviour
                     mineT = 0f;
                     Inv.Add(n.item, 2);
                     Hud.Say("+2 " + Items.Name(n.item));
+                    Sfx.Play("mine", 0.7f, Random.Range(0.9f, 1.12f));
                 }
                 return;
             }
@@ -189,8 +197,8 @@ public class PlayerCtl : MonoBehaviour
             var b = hit.collider.GetComponentInParent<Building>();
             if (b != null)
             {
-                if (b is Machine || b is Storage || b is Sink) b.Interact();
-                else Hud.Say(b.def.name + ": " + b.Status());
+                if (b.Usable) b.Interact();
+                else Hud.Say(b.def.name + ": " + b.Status().Replace("\n", "  "));
                 return;
             }
         }
@@ -235,6 +243,9 @@ public class PlayerCtl : MonoBehaviour
             case BuildKind.Splitter:
             case BuildKind.Merger: return 0.6f;
             case BuildKind.Storage: return 1.4f;
+            case BuildKind.PowerPole: return 4.0f;
+            case BuildKind.CoalGenerator: return 3.0f;
+            case BuildKind.SolarPanel: return 1.4f;
             case BuildKind.Miner:
             case BuildKind.MinerMk2: return 3.0f;
             default: return 2.4f;
@@ -315,12 +326,13 @@ public class PlayerCtl : MonoBehaviour
         }
         else if (edge)
         {
-            if (!valid) Hud.Say(why);
-            else if (!afford) Hud.Say("Need " + Inv.MissingText(sel.cost));
+            if (!valid) { Hud.Say(why); Sfx.Play("error", 0.6f); }
+            else if (!afford) { Hud.Say("Need " + Inv.MissingText(sel.cost)); Sfx.Play("error", 0.6f); }
             else
             {
                 Inv.Spend(sel.cost);
                 Factory.I.Place(sel, anchor.x, anchor.y, useRot);
+                Sfx.Play("place", 0.9f, Random.Range(0.95f, 1.08f));
             }
         }
     }
@@ -330,8 +342,8 @@ public class PlayerCtl : MonoBehaviour
         if (existing == null)
         {
             string why;
-            if (!Factory.I.CanPlace(sel, cell.x, cell.y, useRot, out why)) { Hud.Say(why); return; }
-            if (!Inv.Spend(sel.cost)) { Hud.Say("Need " + Inv.MissingText(sel.cost)); return; }
+            if (!Factory.I.CanPlace(sel, cell.x, cell.y, useRot, out why)) { Hud.Say(why); Sfx.Play("error", 0.6f); return; }
+            if (!Inv.Spend(sel.cost)) { Hud.Say("Need " + Inv.MissingText(sel.cost)); Sfx.Play("error", 0.6f); return; }
         }
         // turn the previous belt of this drag towards the new one so the line bends smoothly
         if (haveLast)
@@ -344,7 +356,7 @@ public class PlayerCtl : MonoBehaviour
         {
             if (existing.rot != useRot) Factory.I.SetBeltRot(existing, useRot);
         }
-        else Factory.I.Place(sel, cell.x, cell.y, useRot);
+        else { Factory.I.Place(sel, cell.x, cell.y, useRot); Sfx.Play("place", 0.55f, Random.Range(1.0f, 1.25f)); }
         lastBeltCell = cell;
         haveLast = true;
     }
@@ -365,6 +377,7 @@ public class PlayerCtl : MonoBehaviour
         {
             Inv.Give(b.def.cost);
             Hud.Say("Removed " + b.def.name);
+            Sfx.Play("remove", 0.8f);
             Factory.I.Remove(b);
             lastRemoved = b;
         }
