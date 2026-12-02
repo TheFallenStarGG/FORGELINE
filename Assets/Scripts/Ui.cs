@@ -198,7 +198,7 @@ public static class Ui
         cb.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.7f);
         b.colors = cb;
         var nav = new Navigation(); nav.mode = Navigation.Mode.None; b.navigation = nav;
-        if (onClick != null) b.onClick.AddListener(() => onClick());
+        if (onClick != null) b.onClick.AddListener(() => { Sfx.Play("click", 0.6f); onClick(); });
         Txt(rt, "Label", label, fontSize, TextAnchor.MiddleCenter, Mid, Vector2.zero, size);
         return b;
     }
@@ -218,7 +218,7 @@ public static class Ui
             var b = rt.gameObject.AddComponent<Button>();
             b.targetGraphic = p.fill;
             var nav = new Navigation(); nav.mode = Navigation.Mode.None; b.navigation = nav;
-            b.onClick.AddListener(() => onClick());
+            b.onClick.AddListener(() => { Sfx.Play("click", 0.6f); onClick(); });
         }
         return p;
     }
@@ -266,7 +266,7 @@ public static class Ui
             cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
             b.colors = cb;
             var nav = new Navigation(); nav.mode = Navigation.Mode.None; b.navigation = nav;
-            b.onClick.AddListener(() => click());
+            b.onClick.AddListener(() => { Sfx.Play("click", 0.5f); click(); });
         }
         return rt;
     }
