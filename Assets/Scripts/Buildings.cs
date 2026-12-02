@@ -238,17 +238,22 @@ public class Miner : Building
         Box(new Vector3(0f, 1.5f, 0f), new Vector3(2f, 3f, 2f));
     }
 
+    public override float PowerDraw() { return node != null && buf < 5 ? def.draw : 0f; }
+    public override bool HumOn { get { return running; } }
+    public override string HumClip { get { return "hum_miner"; } }
+
     public override void Tick(float dt)
     {
         if (node == null) return;
-        running = buf < 5;
+        float pf = PowerFactor();
+        running = buf < 5 && pf > 0.01f;
         if (running)
         {
-            timer += dt * Rate;
+            timer += dt * Rate * pf;
             while (timer >= 1f) { timer -= 1f; if (buf < 5) buf++; }
-            if (rotor != null) rotor.Rotate(0f, 180f * dt * Rate * 2f, 0f);
+            if (rotor != null) rotor.Rotate(0f, 180f * dt * Rate * 2f * pf, 0f);
         }
-        else timer = 0f;
+        else if (buf >= 5) timer = 0f;
         if (buf > 0)
         {
             var nb = Out();
@@ -259,7 +264,11 @@ public class Miner : Building
     public override string Status()
     {
         if (node == null) return "";
-        return Items.Name(node.item) + " (" + node.PurityName + " node) - " + Rate.ToString("0.0") + "/s" + (running ? "" : " - output blocked");
+        string s = Items.Name(node.item) + " (" + node.PurityName + " node) - " + Rate.ToString("0.0") + "/s";
+        if (PowerFactor() < 0.01f) s += "\n<color=#ff9a5a>NO POWER - put a Power Pole within 9 m</color>";
+        else if (PowerFactor() < 0.99f) s += "\n<color=#ffd25a>low power: " + Mathf.RoundToInt(PowerFactor() * 100f) + "%</color>";
+        else if (buf >= 5) s += " - output blocked";
+        return s;
     }
 }
 
@@ -297,28 +306,34 @@ public class Machine : Building
             case MachineKind.Smelter:
                 Vis.Box(t, new Vector3(0f, 1.0f, -0.3f), new Vector3(1.6f, 1.5f, 2.3f), Vis.Rust);
                 Vis.Box(t, new Vector3(0f, 0.8f, 0.88f), new Vector3(0.9f, 0.6f, 0.08f), Vis.GlowOrange);
-                Vis.Cyl(t, new Vector3(0.45f, 2.35f, -0.9f), new Vector3(0.55f, 1.2f, 0.55f), Vis.Dark);
+                var smChim = Vis.Cyl(t, new Vector3(0.45f, 2.35f, -0.9f), new Vector3(0.55f, 1.2f, 0.55f), Vis.Dark);
+                Mdl.Swap(new[] { smChim }, "city-industrial", Mdl.K("chimney-large", "chimney-medium", "chimney"), t, new Vector3(0.45f, 1.75f, -0.9f), Fit.Height, 2.4f);
                 Box(new Vector3(0f, 1.1f, 0f), new Vector3(1.9f, 2.2f, 3.9f));
                 break;
             case MachineKind.Constructor:
                 Vis.Box(t, new Vector3(0f, 0.95f, -0.2f), new Vector3(1.6f, 1.4f, 2.2f), Vis.Blue);
                 Vis.Box(t, new Vector3(0f, 1.9f, -0.2f), new Vector3(1.3f, 0.5f, 1.8f), Vis.Steel);
-                Vis.Cyl(t, new Vector3(0f, 2.4f, 0.1f), new Vector3(0.4f, 0.7f, 0.4f), Vis.Steel);
+                var coArm = Vis.Cyl(t, new Vector3(0f, 2.4f, 0.1f), new Vector3(0.4f, 0.7f, 0.4f), Vis.Steel);
+                Mdl.Swap(new[] { coArm }, "conveyor-kit", Mdl.K("robot-arm-a", "robot-arm"), t, new Vector3(0f, 2.15f, -0.1f), Fit.Height, 1.7f);
                 Vis.Box(t, new Vector3(0f, 1.0f, 0.92f), new Vector3(1.0f, 0.5f, 0.06f), Vis.GlowCyan);
                 Box(new Vector3(0f, 1.1f, 0f), new Vector3(1.9f, 2.2f, 3.9f));
                 break;
             case MachineKind.Foundry:
                 Vis.Box(t, new Vector3(0f, 1.15f, -0.2f), new Vector3(1.7f, 1.8f, 2.4f), Vis.FoundryBody);
-                Vis.Cyl(t, new Vector3(-0.45f, 2.7f, -0.9f), new Vector3(0.5f, 1.6f, 0.5f), Vis.Dark);
-                Vis.Cyl(t, new Vector3(0.45f, 2.7f, -0.9f), new Vector3(0.5f, 1.6f, 0.5f), Vis.Dark);
+                var foA = Vis.Cyl(t, new Vector3(-0.45f, 2.7f, -0.9f), new Vector3(0.5f, 1.6f, 0.5f), Vis.Dark);
+                var foB = Vis.Cyl(t, new Vector3(0.45f, 2.7f, -0.9f), new Vector3(0.5f, 1.6f, 0.5f), Vis.Dark);
+                if (Mdl.Swap(new[] { foA }, "city-industrial", Mdl.K("chimney-medium", "chimney-large", "chimney"), t, new Vector3(-0.45f, 2.05f, -0.9f), Fit.Height, 2.8f))
+                    Mdl.Swap(new[] { foB }, "city-industrial", Mdl.K("chimney-medium", "chimney-large", "chimney"), t, new Vector3(0.45f, 2.05f, -0.9f), Fit.Height, 2.8f);
                 Vis.Box(t, new Vector3(0f, 1.0f, 1.03f), new Vector3(1.1f, 0.5f, 0.06f), Vis.GlowOrange);
                 Box(new Vector3(0f, 1.3f, 0f), new Vector3(1.9f, 2.6f, 3.9f));
                 break;
             default:
                 Vis.Box(t, new Vector3(0f, 1.1f, -0.2f), new Vector3(5.0f, 1.7f, 2.4f), Vis.Blue);
                 Vis.Box(t, new Vector3(0f, 2.15f, -0.2f), new Vector3(4.4f, 0.4f, 2.0f), Vis.Dark);
-                Vis.Cyl(t, new Vector3(-1.2f, 2.8f, 0.3f), new Vector3(0.4f, 1.2f, 0.4f), Vis.Steel);
-                Vis.Cyl(t, new Vector3(1.2f, 2.8f, 0.3f), new Vector3(0.4f, 1.2f, 0.4f), Vis.Steel);
+                var asA = Vis.Cyl(t, new Vector3(-1.2f, 2.8f, 0.3f), new Vector3(0.4f, 1.2f, 0.4f), Vis.Steel);
+                var asB = Vis.Cyl(t, new Vector3(1.2f, 2.8f, 0.3f), new Vector3(0.4f, 1.2f, 0.4f), Vis.Steel);
+                if (Mdl.Swap(new[] { asA }, "conveyor-kit", Mdl.K("robot-arm-b", "robot-arm-a", "robot-arm"), t, new Vector3(-1.2f, 2.35f, 0.3f), Fit.Height, 2.0f))
+                    Mdl.Swap(new[] { asB }, "conveyor-kit", Mdl.K("robot-arm-b", "robot-arm-a", "robot-arm"), t, new Vector3(1.2f, 2.35f, 0.3f), Fit.Height, 2.0f, 180f);
                 Vis.Box(t, new Vector3(0f, 1.2f, 1.02f), new Vector3(3.0f, 0.7f, 0.06f), Vis.GlowCyan);
                 Box(new Vector3(0f, 1.2f, 0f), new Vector3(5.9f, 2.4f, 3.9f));
                 break;
@@ -372,9 +387,19 @@ public class Machine : Building
         return true;
     }
 
+    public override bool Usable { get { return true; } }
+    public override bool HumOn { get { return working && PowerFactor() > 0.05f; } }
+    public override string HumClip { get { return "hum_machine"; } }
+    public override float PowerDraw()
+    {
+        if (recipe == null) return 0f;
+        return (working || (!OutputFull && HasInputs())) ? def.draw : 0f;
+    }
+
     public override void Tick(float dt)
     {
         if (recipe == null) return;
+        float k = PowerFactor();
         if (outCount > 0)
         {
             outT += dt;
@@ -385,21 +410,21 @@ public class Machine : Building
                 if (nb != null && nb.Accept(recipe.output, this)) outCount--;
             }
         }
-        if (!working && !OutputFull && HasInputs())
+        if (!working && !OutputFull && k > 0.01f && HasInputs())
         {
             for (int i = 0; i < recipe.ins.Length; i++) inBuf[i] -= recipe.ins[i].n;
             working = true; progress = 0f;
         }
         if (working)
         {
-            progress += dt;
+            progress += dt * k;
             if (progress >= recipe.time) { working = false; outCount += recipe.outN; }
         }
-        int st = working ? 0 : (OutputFull ? 2 : 1);
+        int st = k < 0.01f ? 3 : (working ? 0 : (OutputFull ? 2 : 1));
         if (st != lastState && statusLight != null)
         {
             lastState = st;
-            statusLight.sharedMaterial = st == 0 ? Vis.GlowGreen : (st == 2 ? Vis.GlowRed : Vis.GlowAmber);
+            statusLight.sharedMaterial = st == 0 ? Vis.GlowGreen : (st == 2 ? Vis.GlowRed : (st == 3 ? Vis.Dark : Vis.GlowAmber));
         }
     }
 
@@ -409,7 +434,8 @@ public class Machine : Building
     {
         if (recipe == null) return "";
         string s = recipe.name + " - ";
-        if (working) s += "working " + Mathf.RoundToInt(Progress * 100f) + "%";
+        if (PowerFactor() < 0.01f) s += "<color=#ff9a5a>NO POWER</color>";
+        else if (working) s += "working " + Mathf.RoundToInt(Progress * 100f) + "%" + (PowerFactor() < 0.99f ? "  <color=#ffd25a>(low power " + Mathf.RoundToInt(PowerFactor() * 100f) + "%)</color>" : "");
         else if (OutputFull) s += "output blocked";
         else s += "waiting for input";
         return s;
@@ -445,6 +471,7 @@ public class Router : Building
         bool sp = IsSplitter;
         Vis.Box(t, new Vector3(0f, 0.2f, 0f), new Vector3(1.7f, 0.4f, 1.7f), Vis.Dark);
         Vis.Box(t, new Vector3(0f, 0.43f, 0f), new Vector3(1.3f, 0.12f, 1.3f), sp ? Vis.Teal : Vis.Purple);
+        Mdl.Spawn("conveyor-kit", Mdl.K(sp ? "scanner-low" : "scanner-high", "scanner"), t, new Vector3(0f, 0.46f, 0f), Fit.Footprint, 1.7f, 0f);
         Material g = sp ? Vis.GlowCyan : Vis.GlowMagenta;
         Vis.Box(t, new Vector3(0f, 0.52f, 0.6f), new Vector3(0.35f, 0.1f, 0.35f), g);
         if (sp)
@@ -499,9 +526,10 @@ public class Storage : Building
     public override void Build()
     {
         var tr = transform;
-        Vis.Box(tr, new Vector3(0f, 0.65f, 0f), new Vector3(1.7f, 1.3f, 1.7f), Vis.Crate);
-        Vis.Box(tr, new Vector3(0f, 1.34f, 0f), new Vector3(1.85f, 0.14f, 1.85f), Vis.Steel);
-        Vis.Box(tr, new Vector3(0f, 0.65f, 0f), new Vector3(1.78f, 0.2f, 1.78f), Vis.Yellow);
+        var crate = Vis.Box(tr, new Vector3(0f, 0.65f, 0f), new Vector3(1.7f, 1.3f, 1.7f), Vis.Crate);
+        var lid = Vis.Box(tr, new Vector3(0f, 1.34f, 0f), new Vector3(1.85f, 0.14f, 1.85f), Vis.Steel);
+        var stripe = Vis.Box(tr, new Vector3(0f, 0.65f, 0f), new Vector3(1.78f, 0.2f, 1.78f), Vis.Yellow);
+        Mdl.Swap(new[] { crate, lid, stripe }, "conveyor-kit", Mdl.K("box-large", "box-wide", "box"), tr, Vector3.zero, Fit.Footprint, 1.7f);
         Vis.Box(tr, new Vector3(0f, 0.45f, 0.95f), new Vector3(0.5f, 0.3f, 0.4f), Vis.Steel);
         Box(new Vector3(0f, 0.7f, 0f), new Vector3(1.9f, 1.4f, 1.9f));
     }
@@ -537,6 +565,7 @@ public class Storage : Building
     }
 
     public override void Removed() { TakeAll(); }
+    public override bool Usable { get { return true; } }
     public override void Interact() { Hud.OpenStorage(this); }
     public override string Status() { return total + " / " + Cap + " items"; }
 }
@@ -574,6 +603,7 @@ public class Sink : Building
     }
 
     public override void Tick(float dt) { if (ring != null) ring.Rotate(0f, 40f * dt, 0f); }
+    public override bool Usable { get { return true; } }
     public override void Interact() { Hud.OpenSink(this); }
     public override string Status() { return "Points: " + Factory.Points; }
 }
