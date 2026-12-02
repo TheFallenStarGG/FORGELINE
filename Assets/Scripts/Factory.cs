@@ -18,6 +18,18 @@ public abstract class Building : MonoBehaviour
     public virtual string Status() { return ""; }
     public virtual void Interact() { }
 
+    // ---- power / sound hooks (overridden by the buildings that use them)
+    public PowerNet net;
+    public AudioSource hum;
+    public virtual bool Usable { get { return false; } }                       // can be opened with USE
+    public virtual float PowerDraw() { return 0f; }
+    public virtual float PowerGen() { return 0f; }
+    public virtual bool HumOn { get { return false; } }
+    public virtual string HumClip { get { return null; } }
+    public bool IsPowerNode { get { return def.draw > 0f || def.gen > 0f; } }
+    // 1 for buildings that need no power, otherwise the share of power their network can deliver (0 if not connected)
+    public float PowerFactor() { return def.draw <= 0f ? 1f : (net == null ? 0f : net.sat); }
+
     protected void Box(Vector3 center, Vector3 size)
     {
         var bc = gameObject.AddComponent<BoxCollider>();
@@ -48,6 +60,13 @@ public class Factory : MonoBehaviour
     public readonly List<Building> all = new List<Building>();
     readonly List<Belt> belts = new List<Belt>();
 
+    readonly List<PowerNet> nets = new List<PowerNet>();
+    bool powerDirty = true;
+    GameObject cableHolder;
+    Material cableMat;
+    float audioT;
+    public static float PowerSupply, PowerDemand;
+
     Material[] itemMats;
     List<Matrix4x4>[] drawLists;
     Matrix4x4[] buf = new Matrix4x4[1000];
@@ -76,6 +95,7 @@ public class Factory : MonoBehaviour
         buildable = buildableMap;
         nodeAt = nodes;
         Points = 0;
+        powerDirty = true;
     }
 
     public Building At(int x, int z) { return G.In(x, z) ? grid[x, z] : null; }
@@ -87,7 +107,7 @@ public class Factory : MonoBehaviour
         for (int i = 0; i < Defs.All.Length; i++)
         {
             var d = Defs.All[i];
-            if (d.unlock > 0 && old < d.unlock && Points >= d.unlock) Hud.Say("UNLOCKED: " + d.name);
+            if (d.unlock > 0 && old < d.unlock && Points >= d.unlock) { Hud.Say("UNLOCKED: " + d.name); Sfx.Play("unlock"); }
         }
     }
 
@@ -133,6 +153,9 @@ public class Factory : MonoBehaviour
             case BuildKind.Foundry:
             case BuildKind.Assembler: b = go.AddComponent<Machine>(); break;
             case BuildKind.Storage: b = go.AddComponent<Storage>(); break;
+            case BuildKind.PowerPole: b = go.AddComponent<PowerPole>(); break;
+            case BuildKind.CoalGenerator: b = go.AddComponent<CoalGenerator>(); break;
+            case BuildKind.SolarPanel: b = go.AddComponent<SolarPanel>(); break;
             default: b = go.AddComponent<Sink>(); break;
         }
         b.def = d; b.ax = ax; b.az = az; b.rot = rot;
@@ -147,6 +170,7 @@ public class Factory : MonoBehaviour
         var belt = b as Belt;
         if (belt != null) belts.Add(belt);
         b.Build();
+        powerDirty = true;
         RefreshAround(b);
         return b;
     }
@@ -159,6 +183,7 @@ public class Factory : MonoBehaviour
         all.Remove(b);
         var belt = b as Belt;
         if (belt != null) belts.Remove(belt);
+        powerDirty = true;
         RefreshAround(b);
         Destroy(b.gameObject);
     }
@@ -184,12 +209,158 @@ public class Factory : MonoBehaviour
         if (self != null && self.gameObject != null) self.RefreshShape();
     }
 
+    // ------------------------------------------------------------------ power
+    // Poles within 18 m of each other form one network. Every machine / generator within 9 m of a pole joins that pole's network.
+    static int Find(int[] parent, int i)
+    {
+        while (parent[i] != i) { parent[i] = parent[parent[i]]; i = parent[i]; }
+        return i;
+    }
+
+    static float DistTo(Building b, Vector3 p)
+    {
+        float best = float.MaxValue;
+        for (int i = 0; i < b.cells.Count; i++)
+        {
+            Vector3 c = G.CellCenter(b.cells[i].x, b.cells[i].y);
+            float dx = c.x - p.x, dz = c.z - p.z;
+            float d = Mathf.Sqrt(dx * dx + dz * dz);
+            if (d < best) best = d;
+        }
+        return best;
+    }
+
+    void RebuildPower()
+    {
+        powerDirty = false;
+        nets.Clear();
+        if (cableHolder != null) Destroy(cableHolder);
+        cableHolder = new GameObject("PowerCables");
+        cableHolder.transform.SetParent(transform, false);
+        if (cableMat == null) cableMat = GameMats.Unlit(new Color(1f, 0.82f, 0.25f));
+
+        var poles = new List<PowerPole>();
+        var users = new List<Building>();
+        for (int i = 0; i < all.Count; i++)
+        {
+            all[i].net = null;
+            var pole = all[i] as PowerPole;
+            if (pole != null) poles.Add(pole);
+            else if (all[i].IsPowerNode) users.Add(all[i]);
+        }
+
+        int n = poles.Count;
+        var parent = new int[n];
+        for (int i = 0; i < n; i++) parent[i] = i;
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+            {
+                Vector3 a = poles[i].transform.position, b = poles[j].transform.position;
+                if ((a - b).sqrMagnitude <= PowerPole.PoleRange * PowerPole.PoleRange)
+                {
+                    parent[Find(parent, i)] = Find(parent, j);
+                    Cable(poles[i].Top, poles[j].Top, 0.07f);
+                }
+            }
+        var netOf = new Dictionary<int, PowerNet>();
+        for (int i = 0; i < n; i++)
+        {
+            int r = Find(parent, i);
+            PowerNet pn;
+            if (!netOf.TryGetValue(r, out pn)) { pn = new PowerNet(); netOf[r] = pn; nets.Add(pn); }
+            pn.poles.Add(poles[i]);
+            poles[i].net = pn;
+            pn.members.Add(poles[i]);
+        }
+
+        for (int u = 0; u < users.Count; u++)
+        {
+            PowerPole best = null;
+            float bd = PowerPole.BuildingRange;
+            for (int i = 0; i < n; i++)
+            {
+                float d = DistTo(users[u], poles[i].transform.position);
+                if (d <= bd) { bd = d; best = poles[i]; }
+            }
+            if (best == null) continue;
+            users[u].net = best.net;
+            best.net.members.Add(users[u]);
+            Vector3 top = users[u].transform.position + new Vector3(0f, users[u].def.gen > 0f ? 2.4f : 2.0f, 0f);
+            Cable(best.Top - new Vector3(0f, 0.25f, 0f), top, 0.05f);
+        }
+    }
+
+    // a thin glowing cable that sags in the middle
+    void Cable(Vector3 a, Vector3 b, float width)
+    {
+        var go = new GameObject("cable");
+        go.transform.SetParent(cableHolder.transform, false);
+        var lr = go.AddComponent<LineRenderer>();
+        lr.sharedMaterial = cableMat;
+        lr.useWorldSpace = true;
+        lr.widthMultiplier = width;
+        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        lr.receiveShadows = false;
+        const int P = 7;
+        lr.positionCount = P;
+        float sag = Mathf.Min(1.2f, (a - b).magnitude * 0.06f);
+        for (int i = 0; i < P; i++)
+        {
+            float t = i / (float)(P - 1);
+            Vector3 p = Vector3.Lerp(a, b, t);
+            p.y -= sag * 4f * t * (1f - t);
+            lr.SetPosition(i, p);
+        }
+    }
+
+    void UpdatePowerStats()
+    {
+        float totalS = 0f, totalD = 0f;
+        for (int i = 0; i < nets.Count; i++)
+        {
+            var net = nets[i];
+            float sup = 0f, dem = 0f;
+            for (int m = 0; m < net.members.Count; m++)
+            {
+                sup += net.members[m].PowerGen();
+                dem += net.members[m].PowerDraw();
+            }
+            net.supply = sup; net.demand = dem;
+            net.sat = dem <= 0.001f ? 1f : Mathf.Min(1f, sup / dem);
+            net.load = sup <= 0.001f ? 0f : Mathf.Min(1f, dem / sup);
+            totalS += sup; totalD += dem;
+        }
+        PowerSupply = totalS; PowerDemand = totalD;
+    }
+
+    // machine hums: only running machines near the player make noise
+    void UpdateAudio(float dt)
+    {
+        audioT -= dt;
+        if (audioT > 0f || !Sfx.Ready || PlayerCtl.I == null) return;
+        audioT = 0.4f;
+        Vector3 pp = PlayerCtl.I.transform.position;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var b = all[i];
+            string clip = b.HumClip;
+            if (clip == null) continue;
+            if (b.hum == null) b.hum = Sfx.Attach(b.gameObject, clip);
+            if (b.hum == null) continue;
+            bool near = (b.transform.position - pp).sqrMagnitude < 35f * 35f;
+            Sfx.Tune(b.hum, near && b.HumOn);
+        }
+    }
+
     // ------------------------------------------------------------------ simulation
     void Update()
     {
         if (grid == null) return;
         float dt = Mathf.Min(Time.deltaTime, 0.1f);
+        if (powerDirty) RebuildPower();
+        UpdatePowerStats();
         for (int i = 0; i < all.Count; i++) all[i].Tick(dt);
+        UpdateAudio(dt);
 
         // belt surface scrolls at belt speed: 4 texture tiles per cell, belt speed is 1 cell per second
         scroll = Mathf.Repeat(scroll + dt * Belt.Speed * 4f, 1f);
