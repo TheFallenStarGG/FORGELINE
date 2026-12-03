@@ -12,5 +12,5 @@
 #                   Put kenney_city-kit-industrial_2_0.zip in tools/packs/.
 #
 # Pack names matter: the game looks models up by "conveyor-kit" and "city-industrial".
-conveyor-kit|tools/packs/kenney_factory-kit_3_0.zip|https://opengameart.org/sites/default/files/kenney_conveyor-kit.zip
-city-industrial|tools/packs/kenney_city-kit-industrial_2_0.zip|https://opengameart.org/sites/default/files/kenney_city-kit-industrial_2.0.zip|https://opengameart.org/sites/default/files/kenney_city-kit-industrial.zip
+conveyor-kit|tools/packs/kenney_factory-kit_3.0.zip|tools/packs/kenney_factory-kit_3_0.zip|https://opengameart.org/sites/default/files/kenney_conveyor-kit.zip
+city-industrial|tools/packs/kenney_city-kit-industrial_2.0.zip|tools/packs/kenney_city-kit-industrial_2_0.zip|https://opengameart.org/sites/default/files/kenney_city-kit-industrial_2.0.zip|https://opengameart.org/sites/default/files/kenney_city-kit-industrial.zip
