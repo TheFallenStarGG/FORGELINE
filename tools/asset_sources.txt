@@ -1,13 +1,16 @@
-# One asset pack per line:   name|direct download URL|optional fallback URL|optional fallback URL ...
-# Lines starting with # are ignored. Each pack lands in Assets/Resources/Downloaded/<name>/ during CI
-# (never committed: it is in .gitignore). The first URL that works wins; a pack that fails to download
+# One asset pack per line:   name|source|optional fallback|optional fallback ...
+# A source is either a direct download URL or a path to a zip inside the repo (relative to the repo root).
+# Lines starting with # are ignored. Each pack lands in Assets/Resources/Downloaded/<n>/ during CI
+# (never committed: it is in .gitignore). The first source that works wins; a pack that fails to load
 # is skipped with a warning and the game keeps its built-in procedural version of that part.
 #
-# conveyor-kit:     Kenney Conveyor Kit (CC0). Robot arms, scanners, boxes, conveyors, structures.
-#                   File name taken from the OpenGameArt page (kenney_conveyor-kit.zip).
-# city-industrial:  Kenney City Kit (Industrial) (CC0). Chimneys, tanks, factory buildings.
-#                   File name taken from the OpenGameArt page (kenney_city-kit-industrial_2.0.zip).
+# conveyor-kit:     Kenney Factory Kit 3.0 (CC0). This is the remade Conveyor Kit: conveyors, cogs, pistons, robot arms,
+#                   hoppers, pipes, machine bodies, screens, boxes. Folder name stays "conveyor-kit" because the game looks it up by that name.
+#                   Put kenney_factory-kit_3_0.zip in tools/packs/ so CI uses it. The old Conveyor Kit URL is only a last resort
+#                   and does not have the cogs, pistons or machine bodies, so machines fall back to their old look with it.
+# city-industrial:  Kenney City Kit (Industrial) 2.0 (CC0). Chimneys, tanks, solar panels, factory buildings.
+#                   Put kenney_city-kit-industrial_2_0.zip in tools/packs/.
 #
 # Pack names matter: the game looks models up by "conveyor-kit" and "city-industrial".
-conveyor-kit|https://opengameart.org/sites/default/files/kenney_conveyor-kit.zip
-city-industrial|https://opengameart.org/sites/default/files/kenney_city-kit-industrial_2.0.zip|https://opengameart.org/sites/default/files/kenney_city-kit-industrial.zip
+conveyor-kit|tools/packs/kenney_factory-kit_3_0.zip|https://opengameart.org/sites/default/files/kenney_conveyor-kit.zip
+city-industrial|tools/packs/kenney_city-kit-industrial_2_0.zip|https://opengameart.org/sites/default/files/kenney_city-kit-industrial_2.0.zip|https://opengameart.org/sites/default/files/kenney_city-kit-industrial.zip
