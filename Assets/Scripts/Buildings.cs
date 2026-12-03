@@ -63,6 +63,7 @@ public class Belt : Building
 {
     public const float Speed = 1f;
     public const float Gap = 0.5f;
+    public static float Top = 0.205f;
 
     readonly List<float> pos = new List<float>();
     readonly List<Item> its = new List<Item>();
@@ -73,7 +74,8 @@ public class Belt : Building
 
     public override void Build()
     {
-        Box(new Vector3(0f, 0.15f, 0f), new Vector3(2f, 0.3f, 2f));
+        if (KitVis.BeltOk) Box(new Vector3(0f, 0.2f, 0f), new Vector3(2f, 0.4f, 2f));
+        else Box(new Vector3(0f, 0.15f, 0f), new Vector3(2f, 0.3f, 2f));
         RefreshShape();
     }
 
@@ -103,20 +105,52 @@ public class Belt : Building
         var t = vis.transform;
         fwdV = new Vector3(G.DX[rot], 0f, G.DZ[rot]);
         center = transform.position;
+        bool kit = KitVis.BeltOk;
+        Top = kit ? 0.43f : 0.205f;
         if (!curved)
         {
-            Seg(t, new Vector3(0f, 0f, -1f), new Vector3(0f, 0f, 1f), 0f);
+            if (kit)
+            {
+                KitVis.BeltPiece(t, false, false);
+                Surf(t, new Vector3(0f, 0f, -1f), new Vector3(0f, 0f, 1f), 0f, 0.41f, 1.5f);
+            }
+            else Seg(t, new Vector3(0f, 0f, -1f), new Vector3(0f, 0f, 1f), 0f);
         }
         else
         {
             float sx = (sideDir == (rot + 3) % 4) ? -1f : 1f;
             sideV = new Vector3(G.DX[sideDir], 0f, G.DZ[sideDir]);
-            Seg(t, new Vector3(sx, 0f, 0f), Vector3.zero, 0f);
-            Seg(t, Vector3.zero, new Vector3(0f, 0f, 1f), 0.85f);
+            if (kit)
+            {
+                KitVis.BeltPiece(t, true, sx < 0f);
+                Surf(t, new Vector3(sx, 0f, 0f), Vector3.zero, 0f, 0.47f, 1.2f);
+                Surf(t, Vector3.zero, new Vector3(0f, 0f, 1f), 0.6f, 0.47f, 1.2f);
+            }
+            else
+            {
+                Seg(t, new Vector3(sx, 0f, 0f), Vector3.zero, 0f);
+                Seg(t, Vector3.zero, new Vector3(0f, 0f, 1f), 0.85f);
+            }
         }
     }
 
     static Mesh PlaneFor(float len) { return MeshKit.Plane(1.3f, len, len * 2f); }
+
+    void Surf(Transform t, Vector3 a, Vector3 b, float extra, float y, float width)
+    {
+        Vector3 dir = b - a;
+        float len = dir.magnitude;
+        dir /= len;
+        Quaternion q = Quaternion.LookRotation(dir, Vector3.up);
+        Vector3 sa = a - dir * extra;
+        float slen = len + extra;
+        var surf = new GameObject("surface");
+        surf.transform.SetParent(t, false);
+        surf.transform.localPosition = (sa + b) * 0.5f + Vector3.up * y;
+        surf.transform.localRotation = q;
+        surf.AddComponent<MeshFilter>().sharedMesh = MeshKit.Plane(width, slen, slen * 2f);
+        surf.AddComponent<MeshRenderer>().sharedMaterial = Vis.BeltMat;
+    }
 
     void Seg(Transform t, Vector3 a, Vector3 b, float extra)
     {
@@ -192,7 +226,7 @@ public class Belt : Building
         {
             Vector3 sc = Items.Scale(its[i]);
             Vector3 p = ItemPos(pos[i]);
-            p.y = 0.21f + sc.y * 0.5f;
+            p.y = Top + sc.y * 0.5f;
             lists[(int)its[i]].Add(Matrix4x4.TRS(p, q, sc));
         }
     }
@@ -216,6 +250,11 @@ public class Miner : Building
         node = Factory.I.nodeAt[ax, az];
         var t = transform;
         bool mk2 = def.kind == BuildKind.MinerMk2;
+        if (KitVis.MinerVis(this, mk2))
+        {
+            Box(new Vector3(0f, 1.8f, 0f), new Vector3(2f, 3.6f, 2f));
+            return;
+        }
         Material body = mk2 ? Vis.Yellow : Vis.Orange;
         for (int sx = -1; sx <= 1; sx += 2)
             for (int sz = -1; sz <= 1; sz += 2)
@@ -289,6 +328,17 @@ public class Machine : Building
             case BuildKind.Foundry: kind = MachineKind.Foundry; break;
             default: kind = MachineKind.Assembler; break;
         }
+
+        var kitLight = KitVis.MachineVis(this, kind);
+        if (kitLight != null)
+        {
+            statusLight = kitLight;
+            if (kind == MachineKind.Assembler) Box(new Vector3(0f, 1.6f, 0f), new Vector3(5.9f, 3.2f, 3.9f));
+            else Box(new Vector3(0f, 1.7f, 0f), new Vector3(1.9f, 3.4f, 3.9f));
+            SetRecipe(Recipes.For(kind)[0], false);
+            return;
+        }
+
         float hw = def.w * 1f, hl = def.d * 1f;
         Vis.Box(t, new Vector3(0f, 0.12f, 0f), new Vector3(hw * 2f - 0.1f, 0.24f, hl * 2f - 0.1f), Vis.Dark);
 
@@ -457,6 +507,11 @@ public class Router : Building
     {
         var t = transform;
         bool sp = IsSplitter;
+        if (KitVis.RouterVis(this, sp))
+        {
+            Box(new Vector3(0f, 0.3f, 0f), new Vector3(1.9f, 0.6f, 1.9f));
+            return;
+        }
         Vis.Box(t, new Vector3(0f, 0.2f, 0f), new Vector3(1.7f, 0.4f, 1.7f), Vis.Dark);
         Vis.Box(t, new Vector3(0f, 0.43f, 0f), new Vector3(1.3f, 0.12f, 1.3f), sp ? Vis.Teal : Vis.Purple);
         Mdl.Spawn("conveyor-kit", Mdl.K(sp ? "scanner-low" : "scanner-high", "scanner"), t, new Vector3(0f, 0.46f, 0f), Fit.Footprint, 1.7f, 0f);
@@ -513,6 +568,11 @@ public class Storage : Building
     public override void Build()
     {
         var tr = transform;
+        if (KitVis.StorageVis(tr))
+        {
+            Box(new Vector3(0f, 0.85f, 0f), new Vector3(1.9f, 1.7f, 1.9f));
+            return;
+        }
         var crate = Vis.Box(tr, new Vector3(0f, 0.65f, 0f), new Vector3(1.7f, 1.3f, 1.7f), Vis.Crate);
         var lid = Vis.Box(tr, new Vector3(0f, 1.34f, 0f), new Vector3(1.85f, 0.14f, 1.85f), Vis.Steel);
         var stripe = Vis.Box(tr, new Vector3(0f, 0.65f, 0f), new Vector3(1.78f, 0.2f, 1.78f), Vis.Yellow);
@@ -565,6 +625,12 @@ public class Sink : Building
     public override void Build()
     {
         var t = transform;
+        ring = KitVis.SinkVis(this);
+        if (ring != null)
+        {
+            Box(new Vector3(0f, 1.6f, 0f), new Vector3(5.8f, 3.2f, 5.8f));
+            return;
+        }
         Vis.Box(t, new Vector3(0f, 0.15f, 0f), new Vector3(5.8f, 0.3f, 5.8f), Vis.Dark);
         Vis.Box(t, new Vector3(0f, 0.35f, 0f), new Vector3(5.0f, 0.1f, 5.0f), Vis.Purple);
         var funnel = Vis.Cone(t, new Vector3(0f, 2.3f, 0f), new Vector3(3.6f, 1.6f, 3.6f), Vis.Steel);
