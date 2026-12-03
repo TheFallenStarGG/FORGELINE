@@ -53,6 +53,13 @@ public class CoalGenerator : Building
     public override void Build()
     {
         var t = transform;
+        Transform kitFan;
+        if (KitVis.GeneratorVis(this, out kitFan))
+        {
+            fan = kitFan;
+            Box(new Vector3(0f, 1.6f, 0f), new Vector3(5.9f, 3.2f, 3.9f));
+            return;
+        }
         Vis.Box(t, new Vector3(0f, 0.12f, 0f), new Vector3(5.9f, 0.24f, 3.9f), Vis.Dark);
         Vis.Box(t, new Vector3(0f, 1.15f, -0.2f), new Vector3(4.8f, 1.8f, 2.6f), Vis.FoundryBody);
         Vis.Box(t, new Vector3(0f, 2.15f, -0.2f), new Vector3(4.2f, 0.25f, 2.2f), Vis.Dark);
@@ -114,6 +121,11 @@ public class SolarPanel : Building
     public override void Build()
     {
         var t = transform;
+        if (KitVis.SolarVis(t))
+        {
+            Box(new Vector3(0f, 0.9f, 0f), new Vector3(5.8f, 1.8f, 5.8f));
+            return;
+        }
         Vis.Box(t, new Vector3(0f, 0.12f, 0f), new Vector3(5.8f, 0.24f, 5.8f), Vis.Dark);
         var panelMat = GameMats.Lit(new Color(0.07f, 0.12f, 0.30f), 0.85f, 0.4f);
         for (int i = -1; i <= 1; i++)
