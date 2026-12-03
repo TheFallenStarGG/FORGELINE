@@ -45,10 +45,14 @@ while IFS= read -r line || [ -n "$line" ]; do
       http://*|https://*) ;;
       *)
         if [ -f "$url" ]; then
-          echo "Using local file $url for $name"
-          cp "$url" "$tmp"
-          ok=1
-          break
+          if unzip -tq "$url" >/dev/null 2>&1; then
+            echo "Using local file $url for $name"
+            cp "$url" "$tmp"
+            ok=1
+            break
+          fi
+          echo "  WARNING: $url is not a valid zip ($(wc -c < "$url") bytes, starts with: $(head -c 40 "$url" | tr -dc '[:print:]')), trying next source (if any)"
+          continue
         fi
         echo "  $url not found in the repo, trying next source (if any)"
         continue
