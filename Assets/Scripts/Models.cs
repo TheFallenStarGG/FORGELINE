@@ -5,6 +5,9 @@ public enum Fit { Height, Footprint, Width, Length }
 
 public static class Mdl
 {
+    public const string F = "conveyor-kit";
+    public const string C = "city-industrial";
+
     const string Root = "Downloaded/";
     static readonly Dictionary<string, GameObject[]> cache = new Dictionary<string, GameObject[]>();
     static readonly Dictionary<Material, Material> mats = new Dictionary<Material, Material>();
@@ -33,12 +36,19 @@ public static class Mdl
             {
                 if (all[i] == null) continue;
                 string n = all[i].name.ToLowerInvariant();
+                if (n == key) { best = all[i]; break; }
                 if (!n.Contains(key)) continue;
                 if (best == null || n.Length < best.name.Length) best = all[i];
             }
             if (best != null) return best;
         }
         return null;
+    }
+
+    public static bool Has(string pack, params string[] keys)
+    {
+        for (int i = 0; i < keys.Length; i++) if (Find(pack, keys[i]) == null) return false;
+        return true;
     }
 
     static Material ToLit(Material src)
@@ -91,6 +101,8 @@ public static class Mdl
         return b;
     }
 
+    public static Bounds Measure(Transform t) { return BoundsOf(t.gameObject); }
+
     public static Transform Spawn(string pack, string[] keys, Transform parent, Vector3 localPos, Fit fit, float size, float yaw)
     {
         var prefab = Find(pack, keys);
@@ -132,6 +144,78 @@ public static class Mdl
             Debug.LogWarning("Model skipped: " + e.Message);
             if (pivotGo != null) Object.Destroy(pivotGo);
             return null;
+        }
+    }
+
+    public static Transform Put(string pack, string key, Transform parent, Vector3 localPos, float yaw, Vector3 scale)
+    {
+        var prefab = Find(pack, key);
+        if (prefab == null) return null;
+        try
+        {
+            var inst = Object.Instantiate(prefab);
+            inst.name = "kit_" + prefab.name;
+            Prepare(inst);
+            var t = inst.transform;
+            t.SetParent(parent, false);
+            t.localPosition = localPos;
+            t.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            t.localScale = Vector3.Scale(t.localScale, scale);
+            used.Add(prefab.name + "  (" + pack + ")");
+            return t;
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("Model skipped: " + e.Message);
+            return null;
+        }
+    }
+
+    public static Transform FindChild(Transform root, string name)
+    {
+        if (root == null) return null;
+        var all = root.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < all.Length; i++)
+            if (all[i] != root && string.Equals(all[i].name, name, System.StringComparison.OrdinalIgnoreCase)) return all[i];
+        return null;
+    }
+
+    public static Transform Hinge(Transform root, Transform parent, params string[] names)
+    {
+        var found = new List<Transform>();
+        for (int i = 0; i < names.Length; i++)
+        {
+            var c = FindChild(root, names[i]);
+            if (c != null) found.Add(c);
+        }
+        if (found.Count == 0) return null;
+        bool has = false;
+        var b = new Bounds();
+        for (int i = 0; i < found.Count; i++)
+        {
+            var rs = found[i].GetComponentsInChildren<Renderer>();
+            for (int k = 0; k < rs.Length; k++)
+            {
+                if (!has) { b = rs[k].bounds; has = true; }
+                else b.Encapsulate(rs[k].bounds);
+            }
+        }
+        if (!has) return null;
+        var go = new GameObject("hinge");
+        go.transform.SetParent(parent, false);
+        go.transform.position = new Vector3(b.center.x, b.min.y, b.center.z);
+        for (int i = 0; i < found.Count; i++) found[i].SetParent(go.transform, true);
+        return go.transform;
+    }
+
+    public static void Tint(Transform t, Material m)
+    {
+        if (t == null || m == null) return;
+        foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+        {
+            var arr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+            for (int i = 0; i < arr.Length; i++) arr[i] = m;
+            r.sharedMaterials = arr;
         }
     }
 
