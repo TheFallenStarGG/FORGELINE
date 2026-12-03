@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Downloads every pack listed in tools/asset_sources.txt into Assets/Resources/Downloaded/<n>/ (CI only, never committed).
-# Line format: name|url|fallback-url|fallback-url ...   (first URL that works wins)
+# Prepares every pack listed in tools/asset_sources.txt into Assets/Resources/Downloaded/<n>/ (CI only, never committed).
+# Line format: name|source|fallback|fallback ...   (first source that works wins)
+# A source is a path to a zip inside the repo (checked first, no network needed) or a direct download URL.
 # Zips are extracted, other files are copied. A failed pack only prints a warning and the game falls back to
 # its built-in primitives for that part, so this script never fails the build.
 set -u
@@ -40,6 +41,19 @@ while IFS= read -r line || [ -n "$line" ]; do
   for ((i = 1; i < ${#parts[@]}; i++)); do
     url="$(echo "${parts[$i]}" | xargs)"
     [ -z "$url" ] && continue
+    case "$url" in
+      http://*|https://*) ;;
+      *)
+        if [ -f "$url" ]; then
+          echo "Using local file $url for $name"
+          cp "$url" "$tmp"
+          ok=1
+          break
+        fi
+        echo "  $url not found in the repo, trying next source (if any)"
+        continue
+        ;;
+    esac
     echo "Downloading $name from $url"
     if curl -fL --retry 3 --retry-delay 2 -A "$UA" -o "$tmp" "$url"; then
       ok=1
@@ -49,7 +63,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   done
 
   if [ "$ok" -ne 1 ]; then
-    echo "WARNING: download failed for $name (the game will use its built-in fallback)"
+    echo "WARNING: could not get $name (the game will use its built-in fallback)"
     rm -f "$tmp"
     continue
   fi
